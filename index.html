@@ -89,6 +89,7 @@ body.light-theme .stage::before{opacity:1}
 .modal-detailed-content p{line-height:1.7}
 @media(min-width:800px){.modal-overlay .modal-body{grid-template-columns:1.35fr 1fr}.modal-overlay .modal-gallery{position:sticky;top:1.5rem}}
 @media(max-width:640px){.modal-overlay .modal-dialog{width:100%;border-radius:0}.modal-overlay .modal-header{padding:4rem 1.25rem 0}.modal-overlay .modal-body{padding:1.5rem 1.25rem}}
+.stage::before{background:radial-gradient(ellipse at 50% 40%,#e9eaec,#b9bbc1 85%)}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
@@ -151,13 +152,14 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 // Liste des modèles : ajoutez une ligne ici. id = projet ouvert par « View project ».
 const models = [
   { id: 'water-rocket-fc', name: 'Flight controller', text: '40 mm circular PCB for parachute deployment.', file: 'models/flight-controller.glb' },
-  { id: 'acp127-crypto-hackathon', name: 'Crypto terminal', text: 'ACP 127 terminal built during a defense hackathon.', file: 'models/hackathon_cnd.glb' },
-  { id: 'boat-hull-simulation', name: 'Boat hull', text: 'Model hull studied for buoyancy and stability.', file: 'models/hydrogen_boat.glb' },
+  { id: 'acp127-crypto-hackathon', name: 'Crypto terminal', text: 'ACP 127 terminal built during a defense hackathon.', file: 'models/hackathon_cnd_compressed.glb' },
+  { id: 'boat-hull-simulation', name: 'Boat hull', text: 'Model hull studied for buoyancy and stability.', file: 'models/hydrogen_boat_compressed.glb' },
   { id: 'tube-amp', name: 'Tube amplifier', text: 'Mono push-pull amplifier with EL34 power tubes.', file: 'models/tube_amp.glb' }
 ];
 // Trois modèles au hasard à chaque visite
@@ -167,23 +169,26 @@ const $ = (id) => document.getElementById(id);
 const stage = $('stage');
 try {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(Math.max(devicePixelRatio, 2), 2.5));
+  let ratio = Math.min(devicePixelRatio, 1.75);
+  renderer.setPixelRatio(ratio);
+  renderer.shadowMap.autoUpdate = false; // ombres recalculées seulement si nécessaire
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = .92;
   const canvas = renderer.domElement;
-  canvas.style.cssText = 'opacity:0;transition:opacity .8s ease';
+  canvas.style.cssText = 'opacity:0;transition:opacity .8s ease;filter:contrast(1.1) saturate(1.25)';
   stage.prepend(canvas);
 
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, .5, 40);
   camera.position.set(3.8, 3, 5.6);
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
-  scene.environmentIntensity = .6;
-  const key = new THREE.DirectionalLight(0xfff3e2, 2);
+  scene.environmentIntensity = .35;
+  const key = new THREE.DirectionalLight(0xfff3e2, 3.4);
   key.position.set(3, 6, 3); key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 6;
   Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 });
-  const rim = new THREE.DirectionalLight(0xbdd4ff, .8); rim.position.set(-4, 2, -3);
+  const rim = new THREE.DirectionalLight(0xbdd4ff, 1.6); rim.position.set(-4, 2, -3);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 64).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: .3 }));
   scene.add(key, rim, floor);
 
@@ -216,6 +221,33 @@ try {
   const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/'));
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
 
+  // Fusionne les pièces de même matériau : beaucoup moins d'appels au GPU
+  function merge(model) {
+    const groups = new Map();
+    try {
+      model.traverse((o) => {
+        if (!o.isMesh) return;
+        const src = o.geometry, m = o.material;
+        if (Array.isArray(m) || o.isSkinnedMesh || o.isInstancedMesh || o.matrixWorld.determinant() < 0 || !(src.attributes.position.array instanceof Float32Array)) throw new Error('non fusionnable');
+        const g = src.index ? src.toNonIndexed() : src.clone();
+        const keep = ['position', 'normal', ...(m.map || m.normalMap ? ['uv'] : []), ...(m.vertexColors ? ['color'] : [])];
+        Object.keys(g.attributes).forEach((n) => { if (!keep.includes(n)) g.deleteAttribute(n); });
+        g.morphAttributes = {};
+        g.applyMatrix4(o.matrixWorld);
+        const k = m.uuid + Object.keys(g.attributes).sort().join();
+        if (!groups.has(k)) groups.set(k, { m, list: [] });
+        groups.get(k).list.push(g);
+      });
+      const out = new THREE.Group();
+      for (const { m, list } of groups.values()) {
+        const g = mergeGeometries(list);
+        if (!g) return null;
+        const mesh = new THREE.Mesh(g, m); mesh.castShadow = true; out.add(mesh);
+      }
+      return out;
+    } catch (e) { return null; }
+  }
+
   // Nettoie les matériaux, recentre, met à l'échelle, prépare la vue éclatée
   function fit(model) {
     model.traverse((o) => {
@@ -236,9 +268,11 @@ try {
       o.userData.home = o.position.clone();
       o.userData.away = parts.worldToLocal(o.getWorldPosition(new THREE.Vector3()).add(d));
     });
+    const merged = merge(model);
     const wrap = new THREE.Group(); wrap.add(model);
+    if (merged) { merged.position.copy(c).negate(); wrap.add(merged); model.visible = false; }
     model.position.sub(c); wrap.scale.setScalar(scale);
-    wrap.userData = { parts, bottom: -size.y * scale / 2 };
+    wrap.userData = { parts, model, merged, moving: 0, bottom: -size.y * scale / 2 };
     return wrap;
   }
 
@@ -263,6 +297,9 @@ try {
       current = model; scene.add(current);
       current.userData.parts.children.forEach((o) => o.position.copy(o.userData.home));
       floor.position.y = current.userData.bottom - .25;
+      if (current.userData.merged) { current.userData.merged.visible = true; current.userData.model.visible = false; }
+      current.userData.moving = 0;
+      renderer.shadowMap.needsUpdate = true;
       $('item-text').textContent = item.text;
       renderer.compile(scene, camera);
       canvas.style.opacity = 1;
@@ -279,7 +316,7 @@ try {
   });
   $('prev').onclick = () => show(index - 1);
   $('next').onclick = () => show(index + 1);
-  $('explode').onclick = () => { exploded = !exploded; $('explode').textContent = exploded ? 'Assemble' : 'Explode view'; };
+  $('explode').onclick = () => { if (!current) return; exploded = !exploded; current.userData.moving = 90; $('explode').textContent = exploded ? 'Assemble' : 'Explode view'; };
   $('open-project').onclick = () => document.querySelector(`.card-img-wrapper[data-id="${items[index].id}"]`)?.click();
 
   new ResizeObserver(() => {
@@ -289,11 +326,34 @@ try {
   }).observe(stage);
 
   show(0).then(() => items.slice(1).forEach((m) => load(m).catch(() => {})));
-  renderer.setAnimationLoop(() => {
-    key.position.x += (aim.x * 8 - key.position.x) * .05;
-    key.position.z += (3 + aim.y * 5 - key.position.z) * .05;
-    current?.userData.parts.children.forEach((o) => o.position.lerp(exploded ? o.userData.away : o.userData.home, still ? 1 : .08));
-    floor.material.opacity = document.body.classList.contains('light-theme') ? .16 : .4;
+  let visible = true, last = 0, slow = 0, frames = 0;
+  new IntersectionObserver((e) => { visible = e[0].isIntersecting; }).observe(stage);
+  renderer.setAnimationLoop((time) => {
+    const dt = time - last; last = time;
+    if (!visible) return; // rien à dessiner quand le carrousel est hors écran
+    // Baisse la résolution si l'appareil peine
+    if (dt < 250) { slow += dt; frames++; }
+    if (frames === 60) {
+      if (slow / 60 > 26 && ratio > 1) { ratio = Math.max(1, ratio - .25); renderer.setPixelRatio(ratio); renderer.setSize(stage.clientWidth, stage.clientHeight); }
+      slow = frames = 0;
+    }
+    const x = aim.x * 8, z = 3 + aim.y * 5;
+    if (Math.abs(x - key.position.x) + Math.abs(z - key.position.z) > .05) {
+      key.position.x += (x - key.position.x) * .08;
+      key.position.z += (z - key.position.z) * .08;
+      renderer.shadowMap.needsUpdate = true;
+    }
+    const u = current?.userData;
+    if (u && (exploded || u.moving > 0)) {
+      if (u.merged) { u.merged.visible = false; u.model.visible = true; }
+      if (u.moving > 0) {
+        u.moving--;
+        u.parts.children.forEach((o) => o.position.lerp(exploded ? o.userData.away : o.userData.home, still || u.moving === 0 ? 1 : .08));
+        renderer.shadowMap.needsUpdate = true;
+      }
+      if (!exploded && u.moving === 0 && u.merged) { u.merged.visible = true; u.model.visible = false; }
+    }
+    floor.material.opacity = document.body.classList.contains('light-theme') ? .28 : .5;
     controls.update(); renderer.render(scene, camera);
   });
 } catch (e) {

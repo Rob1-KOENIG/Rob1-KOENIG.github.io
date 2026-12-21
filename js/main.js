@@ -661,6 +661,49 @@ document.addEventListener('DOMContentLoaded', () => {
         "images/Hackathon/3.png",
       ],
       tags: ["Rust", "STM32", "Cybersecurity", "Embedded Systems"]
+    },
+    {
+      id: "cardioid-subwoofer",
+      date: "2026-12",
+      title: "Active Cardioid Subwoofer (18\" + 14\")",
+      type: "freelance",
+      category: "Electroacoustics & DSP",
+      shortDescription: "Electro-acoustic design, evolutionary DSP optimization in Python and 3D modeling of a compact cardioid enclosure (706 × 636 × 586 mm) inspired by the Martin Audio SXC118.",
+      longDescription: `
+        <h3>Objective</h3>
+        <p>Develop an active subwoofer with wideband cardioid directivity (strong rear rejection from 50 to 100 Hz) and a linear front response, in a compact format suited to professional sound reinforcement.</p>
+        <h3>Acoustic & Mechanical Architecture</h3>
+        <p>Two isolated chambers: a front B&C 18SW115-8 (150 L net, tuned to 39.0 Hz) and a rear B&C 14NDL76-8 (65 L net, tuned to 45.1 Hz). External size is 706 × 636 × 586 mm (D × H × W), with an optimized acoustic distance of 0.70 m. The cabinet is fully modeled in 3D, with a sealed internal partition, open structural braces and folded bass-reflex ports (STEP export ready for CNC).</p>
+        <h3>Modeling & Optimization (Python)</h3>
+        <p><code>Simulation_V2.py</code> models the system as a coupled RLC equivalent circuit, covering linear excursion (Xmax), maximum SPL and port air velocity. Differential Evolution followed by local refinement (Powell / Nelder-Mead) tunes the rear chamber, delay, gain, BW12 / LR24 crossovers, an all-pass filter and parametric EQ on both channels.</p>
+        <p>The script exports .frd files (0° to 180° in 15° steps) to check spatial summation in VituixCAD, and DSP presets as <code>dsp_settings.json</code>.</p>
+        <h3>Deliverables & Skills</h3>
+        <p>3D CAD models (STEP), Python optimization code, JSON DSP preset, VituixCAD FRD files and an English user/DSP manual. Tools: Python (NumPy, SciPy, Matplotlib), DSP, VituixCAD, SolidWorks / Fusion 360.</p>
+      `,
+      image: "images/Cardioid_sub/1.png",
+      gallery: ["images/Cardioid_sub/1.png"],
+      tags: ["Python", "DSP", "Acoustics", "VituixCAD", "3D CAD"]
+    },
+    {
+      id: "rgbw-led-controller",
+      date: "2026-12",
+      title: "All-in-One RGBW LED Controller PCB",
+      type: "freelance",
+      category: "Freelance Engineering",
+      shortDescription: "Custom ESP32-C3 board for a wireless, touch-controlled RGBW lamp, replacing a stack of external modules with a single assembled PCB that fits an existing 3D-printed enclosure.",
+      longDescription: `
+        <h3>Role & Context</h3>
+        <p>As freelance electronics engineer, I handled the schematic, PCB routing, 3D mechanical integration and client documentation. The board replaces external modules (D1 Mini type) with one PCBA, fits precisely into an existing enclosure (about 162 × 160 mm) and stays easy to program with the Arduino IDE.</p>
+        <h3>Architecture</h3>
+        <p>An ESP32-C3-MINI-1-N4 (Wi-Fi / BLE) with native USB-C (90 Ω differential pair) handles power and programming. The 24-pin USB-C input takes up to 2 A, protected by a 2.5 A resettable fuse, with a main switch and an AMS1117-3.3 regulator. 21 WS2813B-RGBW LEDs in four rows (3 / 7 / 7 / 4) run at 5 V through an SN74AHCT1G125 level shifter, with a backup data line. A TTP223-BA6 senses touch through the back wall, with a dedicated copper pad, strict keepout and a DNP capacitor for sensitivity tuning.</p>
+        <h3>Technical Challenges</h3>
+        <p>Routing the 24-pin USB-C meant crossing the data pair cleanly and necking down the four VBUS pins, with 8 parallel vias and no DRC violation. On two layers, a continuous ground plane and a wide fused power area limit voltage drop and spread the heat of the LEDs (about 8–10 W). The outline and cutouts came from Fusion 360 as DXF, with milling tolerances and no air gap at the touch pad.</p>
+        <h3>Deliverables</h3>
+        <p>Schematic, routed PCB, Gerber / BOM / CPL files for JLCPCB, and a user and programming guide (pinout, buttons, Arduino setup, bootloader mode, NeoPixel test code).</p>
+      `,
+      image: "images/LED_controller/1.png",
+      gallery: ["images/LED_controller/1.png"],
+      tags: ["KiCad", "ESP32-C3", "Fusion 360", "PCBA", "C++"]
     }
   ];
 

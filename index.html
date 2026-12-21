@@ -54,11 +54,22 @@ h2::after{display:none}
 #projects-container .card:nth-child(even){flex-direction:row-reverse}
 #projects-container .card-img-wrapper{width:58%;flex-shrink:0}}
 footer{padding:3rem 0}
+
+main{padding-bottom:4rem}
+.dots button{border-width:1px 0 0;border-color:currentColor}
+.dots button[aria-current="true"]{border-color:currentColor;border-top-width:2px}
+.caption{right:max(5vw,96px)}
+body.light-theme nav{color:#131416}
+body.light-theme .stage{color:#131416;background:radial-gradient(ellipse at 50% 40%,#fff,#dcdde0 80%)}
+body.light-theme .caption p{color:#55575d}
+body.light-theme .caption button{border-color:#13141640}
+body.light-theme .caption .dots button{border-color:currentColor}
+body.light-theme .caption #open-project{background:#131416;color:#fff}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
-<nav><a href="#">Robin Koenig</a><div><a href="#work">Work</a><a href="Robin-Koenig-CV.pdf" target="_blank">CV</a><a href="mailto:robin.koenig@edu.ece.fr">Contact</a></div></nav>
+<nav><a href="#">Robin Koenig</a><div><a href="#work">Work</a><a href="Robin-Koenig-CV.pdf" target="_blank">CV</a><a href="https://www.linkedin.com/in/robin-koenig-915526179/" target="_blank">LinkedIn</a><a href="https://fr.fiverr.com/robin_koenig" target="_blank">Fiverr</a><a href="mailto:robin.koenig@edu.ece.fr">Email</a></div></nav>
 <header class="stage" id="showcase"><div id="stage" style="position:absolute;inset:0">
   <button class="arrow" id="prev" aria-label="Previous model">‹</button>
   <button class="arrow" id="next" aria-label="Next model">›</button>
@@ -82,7 +93,6 @@ footer{padding:3rem 0}
     <div class="grid" id="projects-container"></div>
   </section>
 </main>
-<footer><a class="btn btn-outline" href="https://www.linkedin.com/in/robin-koenig-915526179/" target="_blank">LinkedIn</a> <a class="btn btn-outline" href="https://fr.fiverr.com/robin_koenig" target="_blank">Fiverr</a> <a class="btn btn-outline" href="mailto:robin.koenig@edu.ece.fr">Email</a></footer>
   <!-- Modal pour la vue détaillée du projet -->
 <div class="modal-overlay" id="project-modal">
   <!-- NOUVEAU WRAPPER STATIQUE -->
@@ -276,6 +286,7 @@ try {
       if (o.userData.home) o.position.lerp(exploded ? o.userData.away : o.userData.home, still ? 1 : .08);
     });
     current.position.x *= .9;
+    floor.material.opacity = document.body.classList.contains('light-theme') ? .18 : .45;
     controls.update(); renderer.render(scene, camera);
   });
 } catch (e) {

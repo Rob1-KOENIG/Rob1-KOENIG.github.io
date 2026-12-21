@@ -65,6 +65,30 @@ body.light-theme .caption p{color:#55575d}
 body.light-theme .caption button{border-color:#13141640}
 body.light-theme .caption .dots button{border-color:currentColor}
 body.light-theme .caption #open-project{background:#131416;color:#fff}
+
+.stage::before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 40%,#fff,#dcdde0 80%);opacity:0;transition:opacity .7s ease}
+body.light-theme .stage{background:radial-gradient(ellipse at 50% 40%,#2b2f37,#08090b 72%)}
+body.light-theme .stage::before{opacity:1}
+.stage,.stage p,.stage button,nav{transition:color .7s,background-color .7s,border-color .7s}
+.modal-overlay{background:#08090bd9;backdrop-filter:blur(10px)}
+.modal-overlay .modal-dialog{max-width:1200px;width:94vw;border-radius:14px;overflow:hidden}
+.modal-overlay .modal-container{border:0;border-radius:14px}
+.modal-overlay .modal-header{position:static;background:none;border:0;padding:2.5rem 2.5rem 0}
+.modal-overlay .modal-category{color:var(--text-muted);margin:0 0 .4rem}
+.modal-overlay .modal-title{font-size:clamp(1.8rem,3.5vw,2.6rem);font-weight:500;letter-spacing:-.02em;margin:0 0 1rem}
+.modal-overlay h2.modal-title::after{display:none}
+.modal-overlay .modal-body{padding:2rem 2.5rem 3rem;gap:3rem;align-items:start}
+.modal-overlay .modal-text-content{position:static}
+.modal-overlay .gallery-main,.modal-overlay .gallery-single{background:var(--accent-dim);border:0;border-radius:8px;overflow:hidden}
+.modal-overlay .gallery-main img,.modal-overlay .gallery-single img{width:100%;aspect-ratio:4/3;object-fit:contain;display:block}
+.desc-swap{height:auto!important;overflow:visible}
+.desc-swap .desc-panel{position:static!important;transform:none!important;opacity:1!important;visibility:visible!important;pointer-events:auto!important}
+.modal-expand-btn,.modal-collapse-btn{display:none!important}
+.modal-short-desc{font-size:1.2rem;line-height:1.55;color:var(--text);padding-bottom:1.5rem;border-bottom:1px solid var(--card-border)}
+.modal-detailed-content h3{font-size:1rem;font-weight:600;margin:1.8rem 0 .5rem}
+.modal-detailed-content p{line-height:1.7}
+@media(min-width:800px){.modal-overlay .modal-body{grid-template-columns:1.35fr 1fr}.modal-overlay .modal-gallery{position:sticky;top:1.5rem}}
+@media(max-width:640px){.modal-overlay .modal-dialog{width:100%;border-radius:0}.modal-overlay .modal-header{padding:4rem 1.25rem 0}.modal-overlay .modal-body{padding:1.5rem 1.25rem}}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
@@ -126,17 +150,18 @@ body.light-theme .caption #open-project{background:#131416;color:#fff}
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const mat = (color, metalness = .1, roughness = .45) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
+const mat = (color, metalness = .1, roughness = .45) => new THREE.MeshPhysicalMaterial({ color, metalness, roughness, clearcoat: .3, clearcoatRoughness: .3 });
 const add = (g, geo, m, x = 0, y = 0, z = 0, lift = 0) => {
   const o = new THREE.Mesh(geo, m);
   o.position.set(x, y, z);
   o.userData = { home: o.position.clone(), away: new THREE.Vector3(x, y + lift, z) };
   g.add(o); return o;
 };
-const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-const cyl = (r, h) => new THREE.CylinderGeometry(r, r, h, 64);
+const box = (w, h, d) => new RoundedBoxGeometry(w, h, d, 4, Math.min(w, h, d) * .12);
+const cyl = (r, h) => new THREE.CylinderGeometry(r, r, h, 128);
 
 // Modèles provisoires : remplacés dès que le fichier .glb indiqué existe
 function board() {
@@ -183,17 +208,18 @@ const $ = (id) => document.getElementById(id);
 const stage = $('stage');
 try {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(2);
   renderer.shadowMap.enabled = true;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.NeutralToneMapping;
   stage.prepend(renderer.domElement);
 
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, .1, 100);
   camera.position.set(3.6, 2.6, 5.2);
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment()).texture;
-  scene.environmentIntensity = .35;
-  const key = new THREE.SpotLight(0xfff1de, 90, 30, .6, .8);
-  key.position.set(3, 5, 3); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -.0005;
+  scene.environmentIntensity = .75;
+  const key = new THREE.SpotLight(0xfff1de, 60, 30, .6, 1);
+  key.position.set(3, 5, 3); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 4; key.shadow.normalBias = .02; key.shadow.bias = -.0005;
   const rim = new THREE.PointLight(0x3d8bff, 40); rim.position.set(-4, 2, -3);
   const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 64).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: .45 }));
   floor.position.y = -1.7;

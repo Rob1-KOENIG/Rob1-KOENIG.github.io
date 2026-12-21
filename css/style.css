@@ -645,3 +645,34 @@ footer { margin-top: 4rem; border-top: 1px solid var(--card-border); padding-top
   margin-bottom: 1rem;
   color: var(--text-muted);
 }
+/* ===== Thème épuré (supprimer ce bloc pour revenir à l'ancien look) ===== */
+:root { --bg:#111214; --card-bg:transparent; --card-border:#2b2d31; --card-hover:#77797f; --text:#f2f2f0; --text-muted:#a2a4a9; --accent:#f2f2f0; --accent-glow:transparent; --accent-dim:#222427; --font-mono:'Inter',sans-serif; }
+body.light-theme { --bg:#fff; --card-bg:transparent; --card-border:#e4e4e2; --card-hover:#8a8a87; --text:#161719; --text-muted:#5d5f64; --accent:#161719; --accent-glow:transparent; --accent-dim:#f1f1ef; }
+::selection { background:var(--text); color:var(--bg); }
+.aurora-bg, .profile-glow, h2::after { display:none; }
+.container { max-width:1080px; }
+.hero { border-bottom:1px solid var(--card-border); padding-bottom:3.5rem; margin-bottom:3.5rem; }
+.profile-img { border:0; box-shadow:none; }
+h1 { font-weight:600; }
+.gradient-text { background:none; -webkit-text-fill-color:currentColor; }
+.role { color:var(--text-muted); font-size:1.1rem; }
+h2 { font-weight:600; font-size:1.5rem; }
+.btn, .filter-btn { border-radius:6px; box-shadow:none; backdrop-filter:none; }
+.btn-primary, .btn-primary:hover { background:var(--text); color:var(--bg); box-shadow:none; transform:none; }
+.btn-outline { background:transparent; }
+.btn-outline:hover { transform:none; }
+.filters-container { gap:1.5rem; border-bottom:1px solid var(--card-border); margin-bottom:2.5rem; }
+.filter-btn, .filter-btn:hover, .filter-btn.active { background:none; border:0; border-bottom:2px solid transparent; border-radius:0; padding:.6rem 0; }
+.filter-btn.active { border-bottom-color:var(--text); color:var(--text); }
+#projects-container { gap:3rem 2rem; }
+#projects-container .card { background:none; border:0; border-radius:0; box-shadow:none; backdrop-filter:none; }
+#projects-container .card:hover { box-shadow:none; }
+#projects-container .card.visible { transform:none !important; }
+#projects-container .card-img-wrapper { border:0; border-radius:6px; aspect-ratio:4/3; height:auto; overflow:hidden; cursor:pointer; }
+#projects-container .card-img { width:100%; height:100%; object-fit:cover; }
+#projects-container .card-content { padding:1rem 0 0; }
+#projects-container .card-content > .card-category:first-child { display:none; }
+.card-category { color:var(--text-muted); text-transform:none; letter-spacing:0; }
+.card-title { font-weight:600; }
+.tag { background:none; border:1px solid var(--card-border); color:var(--text-muted); border-radius:4px; }
+.modal-container { background:var(--bg); box-shadow:none; }

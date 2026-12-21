@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="icon" type="image/x-icon" href="favicon.ico?">   
+  <title>Robin Koenig | Embedded Systems Engineer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- Fond animé High-Tech (Aurora) -->
+  <div class="aurora-bg"></div>
+
+  <div class="container">
+    <header class="hero">
+      <div class="hero-profile">
+        <img src="images/Profile_picture.jpg" alt="Robin Koenig" class="profile-img">
+        <div class="profile-glow"></div>
+      </div>
+      <div class="hero-content">
+        <h1>Robin <span class="gradient-text">Koenig</span></h1>
+        <div class="role">Embedded Systems & Hardware Engineer</div>
+        <p class="bio">
+          Engineering student at ECE Paris. Specialized in electronic card design (KiCad), low-level firmware (C/C++, Python) and rapid prototyping (3D printing, test benches).
+        </p>
+        <div class="actions">
+          <a href="Robin-Koenig-CV.pdf" class="btn btn-primary" target="_blank">
+            <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+            My CV (PDF)
+          </a>
+          <a href="https://www.linkedin.com/in/robin-koenig-915526179/" class="btn btn-outline" target="_blank">LinkedIn</a>
+          <a href="https://fr.fiverr.com/robin_koenig" class="btn btn-outline" target="_blank">Fiverr</a>
+          <a href="mailto:robin.koenig@edu.ece.fr" class="btn btn-outline">Email</a>
+        </div>
+      </div>
+    </header>
+
+    <section>
+      <h2>Featured Projects</h2>
+      <div class="filters-container">
+        <button class="filter-btn active" data-filter="all">All</button>
+        <button class="filter-btn" data-filter="academic">Academic Projects</button>
+        <button class="filter-btn" data-filter="personal">Personal Projects</button>
+        <button class="filter-btn" data-filter="freelance">Freelance / Fiverr</button>
+      </div>
+
+      <div class="grid" id="projects-container">
+        <!-- Projects rendered dynamically by main.js -->
+      </div>
+    </section>
+
+    <footer>
+      <span>Robin Koenig — Paris, France</span>
+      <span>Hosted on GitHub Pages</span>
+    </footer>
+  </div>
+
+  <!-- Modal pour la vue détaillée du projet -->
+<div class="modal-overlay" id="project-modal">
+  <!-- NOUVEAU WRAPPER STATIQUE -->
+  <div class="modal-dialog"> 
+    
+    <!-- LA CROIX EST SORTIE DU CONTENEUR QUI DÉFILE -->
+    <button class="modal-close" id="modal-close" aria-label="Fermer">×</button>
+    
+    <!-- LE CONTENEUR QUI DÉFILE EST EN DESSOUS -->
+    <div class="modal-container">
+      <div class="modal-header">
+        <span class="modal-category" id="modal-category">Catégorie</span>
+        <h2 class="modal-title" id="modal-title">Titre du projet</h2>
+        <div class="tags" id="modal-tags"></div>
+      </div>
+
+      <div class="modal-body">
+        <div class="modal-gallery" id="modal-gallery"></div>
+        <div class="modal-text-content">
+          <div class="modal-text" id="modal-text"></div>
+        </div>
+      </div>
+    </div>
+    
+  </div>
+</div>
+
+  <script src="js/main.js"></script>
+
+  <button id="theme-toggle" class="fab-theme" type="button" aria-label="Toggle theme">
+  <span id="theme-icon">☀️</span>
+</button>
+</body>
+</html>

@@ -9,55 +9,80 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+<style>
+body{display:block;padding:0}
+.aurora-bg{display:none}
+:root{--bg:#0c0d0f;--text:#f4f4f2;--text-muted:#9a9ca3;--card-border:#26282d;--accent:#f4f4f2;--accent-glow:transparent;--accent-dim:#1d1f23}
+body.light-theme{--bg:#fff;--text:#131416;--text-muted:#5b5d63;--card-border:#e5e5e2;--accent:#131416;--accent-dim:#f0f0ee}
+nav{position:absolute;z-index:5;inset:0 0 auto;display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between;padding:1.5rem 5vw;color:#f4f4f2}
+nav a{color:inherit;text-decoration:none;margin-left:1.5rem;font-size:.95rem}
+nav a:first-child{margin:0;font-weight:600}
+.stage{position:relative;height:100vh;height:100svh;min-height:560px;overflow:hidden;touch-action:pan-y;color:#f4f4f2;background:radial-gradient(ellipse at 50% 40%,#2b2f37,#08090b 72%)}
+.stage canvas{display:block;cursor:grab;touch-action:pan-y!important}
+.stage button{font:inherit;cursor:pointer;color:inherit;background:none;border:0}
+.arrow{position:absolute;top:46%;font-size:2rem!important;opacity:.45;padding:1rem}
+.arrow:hover,.arrow:focus-visible{opacity:1}
+#prev{left:1vw}#next{right:1vw}
+.caption{position:absolute;left:5vw;right:5vw;bottom:2rem;display:flex;flex-wrap:wrap;gap:1.25rem;justify-content:space-between;align-items:end;pointer-events:none}
+.caption h1{font-size:clamp(2rem,5vw,4rem);font-weight:500;letter-spacing:-.03em;margin:0}
+.caption p{color:#a9abb2}
+.caption button{pointer-events:auto;padding:.7rem 1.2rem;border:1px solid #ffffff40;border-radius:99px}
+.caption #open-project{background:#f4f4f2;color:#0c0d0f}
+.dots{display:flex;gap:.5rem;width:100%;pointer-events:auto}
+.dots button{flex:1;text-align:left;padding:.75rem 0;border-top:1px solid #ffffff30;border-radius:0;font-size:.85rem;opacity:.5}
+.dots button[aria-current="true"]{opacity:1;border-color:#fff}
+main,footer{max-width:1120px;width:90%;margin:0 auto}
+.about{display:flex;flex-wrap:wrap;gap:2rem;align-items:center;padding:6rem 0;border-bottom:1px solid var(--card-border)}
+.about img{width:112px;height:112px;border-radius:50%;object-fit:cover}
+.about div{flex:1;min-width:260px}
+.about p{font-size:clamp(1.2rem,2.2vw,1.6rem);line-height:1.5}
+h2{font-size:2rem;font-weight:500;margin:5rem 0 1.5rem}
+h2::after{display:none}
+.filters-container{gap:1.5rem}
+.filter-btn,.filter-btn:hover,.filter-btn.active{background:none;border:0;border-radius:0;padding:.5rem 0;border-bottom:1px solid transparent;color:var(--text-muted)}
+.filter-btn.active{color:var(--text);border-color:var(--text)}
+#projects-container.grid{display:block}
+#projects-container .card{background:none;border:0;border-top:1px solid var(--card-border);border-radius:0;box-shadow:none;backdrop-filter:none;flex-direction:column;gap:3rem;padding:3.5rem 0;transform:none!important}
+#projects-container .card-img-wrapper{aspect-ratio:4/3;height:auto;border:0;border-radius:4px;overflow:hidden;cursor:pointer}
+#projects-container .card-img{width:100%;height:100%;object-fit:cover}
+#projects-container .card-content{padding:0;justify-content:center}
+#projects-container .card-content>.card-category:first-child{display:none}
+#projects-container .card-title{font-size:1.9rem;font-weight:500;line-height:1.2}
+.card-category{color:var(--text-muted);text-transform:none;letter-spacing:0}
+.tag{background:none;border:1px solid var(--card-border);color:var(--text-muted)}
+@media(min-width:800px){#projects-container .card{flex-direction:row;align-items:center}
+#projects-container .card:nth-child(even){flex-direction:row-reverse}
+#projects-container .card-img-wrapper{width:58%;flex-shrink:0}}
+footer{padding:3rem 0}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
-  <!-- Fond animé High-Tech (Aurora) -->
-  <div class="aurora-bg"></div>
-
-  <div class="container">
-    <header class="hero">
-      <div class="hero-profile">
-        <img src="images/Profile_picture.jpg" alt="Robin Koenig" class="profile-img">
-        <div class="profile-glow"></div>
-      </div>
-      <div class="hero-content">
-        <h1>Robin <span class="gradient-text">Koenig</span></h1>
-        <div class="role">Embedded Systems & Hardware Engineer</div>
-        <p class="bio">
-          Engineering student at ECE Paris. Specialized in electronic card design (KiCad), low-level firmware (C/C++, Python) and rapid prototyping (3D printing, test benches).
-        </p>
-        <div class="actions">
-          <a href="Robin-Koenig-CV.pdf" class="btn btn-primary" target="_blank">
-            <svg width="20" height="20" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-            My CV (PDF)
-          </a>
-          <a href="https://www.linkedin.com/in/robin-koenig-915526179/" class="btn btn-outline" target="_blank">LinkedIn</a>
-          <a href="https://fr.fiverr.com/robin_koenig" class="btn btn-outline" target="_blank">Fiverr</a>
-          <a href="mailto:robin.koenig@edu.ece.fr" class="btn btn-outline">Email</a>
-        </div>
-      </div>
-    </header>
-
-    <section>
-      <h2>Featured Projects</h2>
-      <div class="filters-container">
-        <button class="filter-btn active" data-filter="all">All</button>
-        <button class="filter-btn" data-filter="academic">Academic Projects</button>
-        <button class="filter-btn" data-filter="personal">Personal Projects</button>
-        <button class="filter-btn" data-filter="freelance">Freelance / Fiverr</button>
-      </div>
-
-      <div class="grid" id="projects-container">
-        <!-- Projects rendered dynamically by main.js -->
-      </div>
-    </section>
-
-    <footer>
-      <span>Robin Koenig — Paris, France</span>
-      <span>Hosted on GitHub Pages</span>
-    </footer>
+<nav><a href="#">Robin Koenig</a><div><a href="#work">Work</a><a href="Robin-Koenig-CV.pdf" target="_blank">CV</a><a href="mailto:robin.koenig@edu.ece.fr">Contact</a></div></nav>
+<header class="stage" id="showcase"><div id="stage" style="position:absolute;inset:0">
+  <button class="arrow" id="prev" aria-label="Previous model">‹</button>
+  <button class="arrow" id="next" aria-label="Next model">›</button>
+  <div class="caption">
+    <div><h1 id="item-name">Robin Koenig</h1><p id="item-text">Embedded systems and hardware engineer.</p></div>
+    <div><button id="explode">Explode view</button> <button id="open-project">View project</button></div>
+    <div class="dots" id="dots"></div>
   </div>
-
+</div></header>
+<main>
+  <div class="about"><img src="images/Profile_picture.jpg" alt="Robin Koenig"><div>
+    <p>Embedded systems and hardware engineer, studying at ECE Paris. I design electronic boards in KiCad, write low-level firmware and build prototypes.</p>
+  </div></div>
+  <section id="work"><h2>Selected work</h2>
+    <div class="filters-container">
+      <button class="filter-btn active" data-filter="all">All</button>
+      <button class="filter-btn" data-filter="academic">Academic</button>
+      <button class="filter-btn" data-filter="personal">Personal</button>
+      <button class="filter-btn" data-filter="freelance">Freelance</button>
+    </div>
+    <div class="grid" id="projects-container"></div>
+  </section>
+</main>
+<footer><a class="btn btn-outline" href="https://www.linkedin.com/in/robin-koenig-915526179/" target="_blank">LinkedIn</a> <a class="btn btn-outline" href="https://fr.fiverr.com/robin_koenig" target="_blank">Fiverr</a> <a class="btn btn-outline" href="mailto:robin.koenig@edu.ece.fr">Email</a></footer>
   <!-- Modal pour la vue détaillée du projet -->
 <div class="modal-overlay" id="project-modal">
   <!-- NOUVEAU WRAPPER STATIQUE -->
@@ -85,10 +110,177 @@
   </div>
 </div>
 
-  <script src="js/main.js"></script>
+<script src="js/main.js"></script>
+<button id="theme-toggle" class="fab-theme" type="button" aria-label="Toggle theme"><span id="theme-icon">☀️</span></button>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-  <button id="theme-toggle" class="fab-theme" type="button" aria-label="Toggle theme">
-  <span id="theme-icon">☀️</span>
-</button>
+const mat = (color, metalness = .1, roughness = .45) => new THREE.MeshStandardMaterial({ color, metalness, roughness });
+const add = (g, geo, m, x = 0, y = 0, z = 0, lift = 0) => {
+  const o = new THREE.Mesh(geo, m);
+  o.position.set(x, y, z);
+  o.userData = { home: o.position.clone(), away: new THREE.Vector3(x, y + lift, z) };
+  g.add(o); return o;
+};
+const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const cyl = (r, h) => new THREE.CylinderGeometry(r, r, h, 64);
+
+// Modèles provisoires : remplacés dès que le fichier .glb indiqué existe
+function board() {
+  const g = new THREE.Group(), gold = mat(0xd4a84b, 1, .3);
+  add(g, cyl(1.5, .1), mat(0x0d5c46));
+  add(g, box(.8, .18, .9), mat(0xb8bec6, .9, .35), -.2, .14, 0, .9);
+  add(g, box(.35, .12, .35), mat(0x15171c), .7, .11, .5, 1.3);
+  add(g, box(.25, .15, .25), mat(0xc9ced6, 1, .2), .9, .13, -.6, 1.7);
+  for (let i = 0; i < 6; i++) add(g, cyl(.05, .4), gold, -.6 + i * .2, .1, 1.05, .5);
+  return g;
+}
+function reel() {
+  const g = new THREE.Group(), alu = mat(0xc4cad3, .9, .3);
+  const s = new THREE.Shape().absarc(0, 0, 1.5, 0, Math.PI * 2);
+  s.holes.push(new THREE.Path().absarc(0, 0, .14, 0, Math.PI * 2, true));
+  for (let i = 0; i < 3; i++) {
+    const a = i * Math.PI * 2 / 3;
+    s.holes.push(new THREE.Path().absarc(Math.cos(a) * .9, Math.sin(a) * .9, .42, 0, Math.PI * 2, true));
+  }
+  const face = new THREE.ExtrudeGeometry(s, { depth: .06, bevelSize: .015, bevelThickness: .015, curveSegments: 48 }).rotateX(Math.PI / 2);
+  add(g, face, alu, 0, .25, 0, .8);
+  add(g, cyl(.45, .4), mat(0x1b1e25), 0, 0, 0);
+  add(g, face, alu, 0, -.22, 0, -.8);
+  return g;
+}
+function speaker() {
+  const g = new THREE.Group(), dark = mat(0x14161b, .2, .6);
+  add(g, box(1.6, 2.4, 1.2), mat(0x8a5a34, 0, .55));
+  for (const [r, y] of [[.55, -.45], [.25, .65]]) {
+    const ring = add(g, new THREE.TorusGeometry(r, .07, 20, 64), mat(0xaab0ba, 1, .25), 0, y, .63);
+    const cone = add(g, new THREE.SphereGeometry(r * .5, 40, 20), dark, 0, y, .58);
+    ring.userData.away.z += .9; cone.userData.away.z += 1.6;
+  }
+  return g;
+}
+
+const items = [
+  { id: 'water-rocket-fc', name: 'Flight controller', text: '40 mm circular PCB for parachute deployment.', file: 'models/flight-controller.glb', make: board },
+  { id: 'tape-reels', name: 'Tape reel', text: 'Sony R-7MB replica: two faces and a hub.', file: 'models/tape-reel.glb', make: reel },
+  { id: 'bookshelf-speakers', name: 'Bookshelf speaker', text: 'Bass-reflex enclosure built from salvaged drivers.', file: 'models/speaker.glb', make: speaker }
+];
+
+const $ = (id) => document.getElementById(id);
+const stage = $('stage');
+try {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  stage.prepend(renderer.domElement);
+
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, .1, 100);
+  camera.position.set(3.6, 2.6, 5.2);
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment()).texture;
+  scene.environmentIntensity = .35;
+  const key = new THREE.SpotLight(0xfff1de, 90, 30, .6, .8);
+  key.position.set(3, 5, 3); key.castShadow = true; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -.0005;
+  const rim = new THREE.PointLight(0x3d8bff, 40); rim.position.set(-4, 2, -3);
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 64).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: .45 }));
+  floor.position.y = -1.7;
+  scene.add(key, rim, floor);
+
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const controls = new OrbitControls(camera, renderer.domElement);
+  Object.assign(controls, { enableDamping: true, enableZoom: false, enablePan: false, autoRotate: !still, autoRotateSpeed: 1.2 });
+
+  // La lumière principale suit le pointeur
+  const aim = new THREE.Vector2(.5, .5);
+  stage.addEventListener('pointermove', (e) => {
+    const r = stage.getBoundingClientRect();
+    aim.set((e.clientX - r.left) / r.width - .5, (e.clientY - r.top) / r.height - .5);
+  });
+
+  let current, index = 0, exploded = false, dir = 0, start = null;
+  // Au doigt : glisser change de modèle. À la souris : glisser fait tourner.
+  stage.addEventListener('pointerdown', (e) => {
+    controls.enableRotate = e.pointerType !== 'touch';
+    start = e.pointerType === 'touch' && !e.target.closest('button') ? [e.clientX, e.clientY] : null;
+  }, true);
+  stage.addEventListener('pointerup', (e) => {
+    if (!start) return;
+    const dx = e.clientX - start[0], dy = e.clientY - start[1];
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) show(index + (dx < 0 ? 1 : -1));
+    start = null;
+  });
+  addEventListener('keydown', (e) => {
+    if (document.body.classList.contains('modal-open') || scrollY > stage.offsetHeight / 2) return;
+    if (e.key === 'ArrowLeft') show(index - 1);
+    if (e.key === 'ArrowRight') show(index + 1);
+  });
+  const prepare = (m) => { m.traverse((o) => { o.castShadow = o.receiveShadow = true; }); return m; };
+
+  // Recentre un .glb, le met à l'échelle et prépare sa vue éclatée
+  function fit(model) {
+    const b = new THREE.Box3().setFromObject(model), c = b.getCenter(new THREE.Vector3());
+    const size = b.getSize(new THREE.Vector3()).length();
+    let parts = model; while (parts.children.length === 1) parts = parts.children[0];
+    model.updateMatrixWorld(true);
+    parts.children.forEach((o) => {
+      const d = new THREE.Box3().setFromObject(o).getCenter(new THREE.Vector3()).sub(c).multiplyScalar(.7);
+      const away = parts.worldToLocal(o.getWorldPosition(new THREE.Vector3()).add(d));
+      o.userData = { home: o.position.clone(), away };
+    });
+    const wrap = new THREE.Group(); wrap.add(model);
+    model.position.sub(c); wrap.scale.setScalar(3.4 / size);
+    wrap.userData.parts = parts;
+    return wrap;
+  }
+
+  function show(i) {
+    dir = Math.sign(i - index);
+    index = (i + items.length) % items.length;
+    const item = items[index];
+    if (current) scene.remove(current);
+    current = prepare(item.make()); current.position.x = still ? 0 : dir * 5; scene.add(current);
+    exploded = false; $('explode').textContent = 'Explode view';
+    $('item-name').textContent = item.name;
+    $('item-text').textContent = item.text;
+    [...$('dots').children].forEach((d, n) => d.setAttribute('aria-current', n === index));
+    new GLTFLoader().load(item.file, (gltf) => {
+      if (items[index] !== item) return;
+      scene.remove(current); current = prepare(fit(gltf.scene)); scene.add(current);
+    }, undefined, () => {});
+  }
+
+  items.forEach((item, i) => {
+    const b = document.createElement('button');
+    b.textContent = item.name; b.onclick = () => show(i);
+    $('dots').append(b);
+  });
+  $('prev').onclick = () => show(index - 1);
+  $('next').onclick = () => show(index + 1);
+  $('explode').onclick = () => { exploded = !exploded; $('explode').textContent = exploded ? 'Assemble' : 'Explode view'; };
+  $('open-project').onclick = () => document.querySelector(`.card-img-wrapper[data-id="${items[index].id}"]`)?.click();
+
+  new ResizeObserver(() => {
+    const { clientWidth: w, clientHeight: h } = stage;
+    renderer.setSize(w, h); camera.aspect = w / h;
+    camera.fov = w < h ? 52 : 35; camera.updateProjectionMatrix();
+  }).observe(stage);
+
+  show(0);
+  renderer.setAnimationLoop(() => {
+    key.position.x += (aim.x * 10 - key.position.x) * .06;
+    key.position.z += (3 + aim.y * 6 - key.position.z) * .06;
+    (current.userData.parts || current).children.forEach((o) => {
+      if (o.userData.home) o.position.lerp(exploded ? o.userData.away : o.userData.home, still ? 1 : .08);
+    });
+    current.position.x *= .9;
+    controls.update(); renderer.render(scene, camera);
+  });
+} catch (e) {
+  console.error(e); $('showcase').hidden = true;
+}
+</script>
 </body>
 </html>

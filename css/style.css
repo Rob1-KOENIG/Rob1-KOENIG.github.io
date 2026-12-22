@@ -676,3 +676,7 @@ h2 { font-weight:600; font-size:1.5rem; }
 .card-title { font-weight:600; }
 .tag { background:none; border:1px solid var(--card-border); color:var(--text-muted); border-radius:4px; }
 .modal-container { background:var(--bg); box-shadow:none; }
+.stage-loader{position:absolute;inset:0;z-index:3;display:grid;place-items:center;background:inherit;opacity:1;transition:opacity .35s ease;pointer-events:none}
+.stage-loader.is-done{opacity:0}
+.stage-loader::after{content:"";width:28px;height:28px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;opacity:.65;animation:spin-loader .8s linear infinite}
+@keyframes spin-loader{to{transform:rotate(360deg)}}

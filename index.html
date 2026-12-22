@@ -151,15 +151,20 @@ body.light-theme .stage::before{opacity:1}
 <button id="theme-toggle" class="fab-theme" type="button" aria-label="Toggle theme"><span id="theme-icon">☀️</span></button>
 <script type="module">
 // Un dossier par projet dans renders/. id = projet ouvert par « View project ».
-const COUNTS = [360, 180, 144]; // nombres d'images acceptés par dossier
-const TOUR = 14000;            // durée d'un tour en auto-spin, en ms
-const DRAG_SENSITIVITY = 1.5;  // tours écran -> tours modèle
-const INERTIA_DAMPING = 0.90;  // plus proche de 1 = glisse plus longtemps au relâcher
-const AUTO_RAMP_MS = 900;      // durée de montée progressive de l'auto-spin
+const COUNTS = [360, 180, 144, 60];
+const MIN_FRAMES_TO_SPIN = 10; // lance l'autospin dès 10 images en cache
+const LOADER_MAX_MS = 1800;     // filet de sécurité pour ne jamais bloquer l'affichage
+const TOUR = 14000;
+const DRAG_SENSITIVITY = 1.5;
+const INERTIA_DAMPING = 0.90;
+const AUTO_RAMP_MS = 900;
+const DRAG_LAMBDA = 18;
+const INERTIA_LAMBDA = 9;
+
 const projects = [
   { folder: 'flight-controller', id: 'water-rocket-fc', name: 'Flight controller', text: '40 mm circular PCB for parachute deployment.' },
   { folder: 'crypto-terminal', id: 'acp127-crypto-hackathon', name: 'Crypto terminal', text: 'ACP 127 terminal built during a defense hackathon.' },
-  { folder: 'hydrogen_boat', id: 'boat-hull-simulation', name: 'Hydrogen Boat power circuit', text: 'Circuit to power an RC boat using hydrogen.' },
+  { folder: 'hydrogen_boat', id: 'boat-hull-simulation', name: 'Boat hull', text: 'Model hull studied for buoyancy and stability.' },
   { folder: 'tube-amp', id: 'tube-amp', name: 'Tube amplifier', text: 'Mono push-pull amplifier with EL34 power tubes.' },
   { folder: 'light-box', id: 'rgbw-led-controller', name: 'Light box', text: 'ESP32-C3 RGBW lamp with a custom controller board.' },
   { folder: 'turntable-cabinet', id: 'turntable-horn-cabinet', name: 'Turntable cabinet', text: 'All-in-one audio cabinet with a horn tweeter.' },
@@ -172,8 +177,9 @@ const pad3 = (k) => String(k).padStart(3, '0');
 const pad2 = (k) => String(k).padStart(2, '0');
 const url = (p, k, digits = 3) => `renders/${p.folder}/${digits === 3 ? pad3(k) : pad2(k)}.webp`;
 const exists = (u) => fetch(u, { method: 'HEAD' }).then((r) => r.ok).catch(() => false);
+const mod = (x, n) => ((x % n) + n) % n;
+const smoothFactor = (lambda, dtMs) => 1 - Math.exp(-lambda * (dtMs / 1000));
 
-// Détecte le format (3 chiffres prioritaire pour 360 images) et vérifie les bornes
 const detectFolder = async (p) => {
   for (const digits of [3, 2]) {
     for (const n of COUNTS) {
@@ -191,46 +197,76 @@ canvas.setAttribute('role', 'img');
 stage.prepend(canvas);
 const ctx = canvas.getContext('2d');
 
+const loader = document.createElement('div');
+loader.className = 'stage-loader';
+loader.setAttribute('aria-hidden', 'true');
+stage.append(loader);
+
+let loaderTimer = null;
+function hideLoader() {
+  clearTimeout(loaderTimer);
+  loader.classList.add('is-done');
+}
+function showLoader() {
+  clearTimeout(loaderTimer);
+  loader.classList.remove('is-done');
+  loaderTimer = setTimeout(hideLoader, LOADER_MAX_MS);
+}
+
 const items = [];
 let index = 0;
 let frames = [];
-let frame = 0;        // position courante (peut être décimale)
-let targetFrame = 0;  // cible pour l'amorti au drag
-let vel = 0;          // vitesse d'inertie (frames / frame)
-let autoGain = 0;     // 0 -> 1 pour démarrage/arrêt doux de l'auto-spin
-let ready = false;
+let frame = 0;
+let targetFrame = 0;
+let vel = 0;
+let autoGain = 0;
+let canSpin = false;
+let inView = true;
 let grab = null;
 let idleAt = 0;
 let lastTime = 0;
 let loadToken = 0;
+let lastDrawnIdx = -1;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const mod = (x, n) => ((x % n) + n) % n;
+new IntersectionObserver(
+  (entries) => { inView = entries[0]?.isIntersecting ?? true; },
+  { threshold: 0.15 }
+).observe(stage);
 
-
-const BLEND_FRAMES = false; // recommandé à 360 images pour éliminer le ghosting
-const DRAG_LAMBDA = 18;     // réactivité pendant le drag
-const INERTIA_LAMBDA = 9;  // douceur du suivi d'inertie
-
-const smoothFactor = (lambda, dtMs) => 1 - Math.exp(-lambda * (dtMs / 1000));
+function findReadyFrame(targetIdx) {
+  const n = frames.length;
+  if (!n) return null;
+  const direct = frames[targetIdx];
+  if (direct?.naturalWidth) return { img: direct, idx: targetIdx };
+  for (let offset = 1; offset < n; offset++) {
+    const right = (targetIdx + offset) % n;
+    if (frames[right]?.naturalWidth) return { img: frames[right], idx: right };
+    const left = (targetIdx - offset + n) % n;
+    if (frames[left]?.naturalWidth) return { img: frames[left], idx: left };
+  }
+  return null;
+}
 
 function draw(k) {
   const n = frames.length;
   if (!n) return;
-  const wrapped = mod(k, n);
-  const idx = Math.round(wrapped) % n;
-  const img = frames[idx];
-  if (!img?.naturalWidth) return;
+  const targetIdx = mod(Math.round(k), n);
+  const picked = findReadyFrame(targetIdx);
+  if (!picked) return;
 
+  const { img, idx } = picked;
   if (canvas.width !== img.naturalWidth || canvas.height !== img.naturalHeight) {
     canvas.width = img.naturalWidth;
     canvas.height = img.naturalHeight;
   }
-
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.globalAlpha = 1;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(img, 0, 0);
+  if (idx !== lastDrawnIdx) {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0);
+    lastDrawnIdx = idx;
+  }
   frame = k;
 }
 
@@ -240,28 +276,42 @@ function show(i) {
   const p = items[n];
   const token = ++loadToken;
 
-  ready = false;
+  canSpin = false;
   grab = null;
   frame = targetFrame = 0;
+  lastDrawnIdx = -1;
   vel = 0;
   autoGain = 0;
   canvas.style.opacity = 0;
+  showLoader();
+
   canvas.setAttribute('aria-label', p.name);
   $('item-name').textContent = p.name;
   $('item-text').textContent = p.text;
   [...$('dots').children].forEach((d, k) => d.setAttribute('aria-current', k === n));
 
   let loaded = 0;
+  const minRequired = Math.min(MIN_FRAMES_TO_SPIN, p.count);
+
   const set = frames = Array.from({ length: p.count }, (_, k) => {
     const img = new Image();
     img.decoding = 'async';
     img.onload = () => {
       if (token !== loadToken || set !== frames) return;
-      if (k === 0) {
+      loaded++;
+      if (k === 0 && lastDrawnIdx === -1) {
         draw(0);
         canvas.style.opacity = 1;
+        hideLoader();
       }
-      if (++loaded === p.count) ready = true;
+      if (loaded >= minRequired) {
+        canSpin = true;
+        if (canvas.style.opacity === '0') {
+          draw(frame);
+          canvas.style.opacity = 1;
+          hideLoader();
+        }
+      }
     };
     img.src = url(p, k, p.digits);
     return img;
@@ -281,13 +331,11 @@ canvas.addEventListener('pointermove', (e) => {
   if (!grab || !frames.length) return;
   const now = performance.now();
   const n = frames.length;
-  const dxTotal = e.clientX - grab.x;
-  const deltaFrames = (dxTotal / Math.max(canvas.clientWidth, 1)) * n * DRAG_SENSITIVITY;
+  const deltaFrames = ((e.clientX - grab.x) / Math.max(canvas.clientWidth, 1)) * n * DRAG_SENSITIVITY;
   targetFrame = grab.target + deltaFrames;
 
   const dt = Math.max(now - grab.lastT, 1);
   const stepFrames = ((e.clientX - grab.lastX) / Math.max(canvas.clientWidth, 1)) * n * DRAG_SENSITIVITY;
-  // Lissage de la vitesse instantanée pour l'inertie au relâcher
   vel = vel * 0.5 + (stepFrames / dt) * 16.67 * 0.5;
 
   grab.lastX = e.clientX;
@@ -299,7 +347,7 @@ for (const type of ['pointerup', 'pointercancel']) {
     if (!grab) return;
     grab = null;
     canvas.style.cursor = 'grab';
-    idleAt = performance.now() + 1800; // pause avant reprise douce
+    idleAt = performance.now() + 1800;
   });
 }
 
@@ -310,30 +358,24 @@ function tick(time) {
   lastTime = time;
 
   const n = frames.length;
-  const paused = !n || still || document.body.classList.contains('modal-open') || document.hidden;
-  if (paused) return;
-
-  const inView = scrollY <= stage.offsetHeight;
+  if (!n || still || document.body.classList.contains('modal-open') || document.hidden) return;
 
   if (grab) {
-    // Suivi amorti pendant le drag (évite les crans brusques)
     frame += (targetFrame - frame) * smoothFactor(DRAG_LAMBDA, dtMs);
     draw(frame);
     return;
   }
 
-  // Inertie après relâchement
   if (Math.abs(vel) > 0.005) {
-    targetFrame += vel * (dtMs / 16.67); vel *= Math.exp(-3.2 * (dtMs / 1000)); 
+    targetFrame += vel * (dtMs / 16.67);
+    vel *= Math.exp(-3.2 * (dtMs / 1000));
     frame += (targetFrame - frame) * smoothFactor(INERTIA_LAMBDA, dtMs);
-    vel *= Math.pow(INERTIA_DAMPING, dtMs / 16.67);
     draw(frame);
     return;
   }
   vel = 0;
 
-  // Rotation automatique avec démarrage / arrêt progressif
-  const wantAuto = ready && inView && time >= idleAt;
+  const wantAuto = canSpin && inView && time >= idleAt;
   const rampStep = dtMs / AUTO_RAMP_MS;
   autoGain = wantAuto ? Math.min(1, autoGain + rampStep) : Math.max(0, autoGain - rampStep * 2);
 
@@ -356,6 +398,7 @@ addEventListener('keydown', (e) => {
 });
 
 (async () => {
+  showLoader();
   const shuffled = projects.map((p) => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
   for (const p of shuffled) {
     const info = await detectFolder(p);
@@ -373,7 +416,10 @@ addEventListener('keydown', (e) => {
   const several = items.length > 1;
   $('prev').hidden = $('next').hidden = !several;
   $('open-project').hidden = !items.length;
-  if (!items.length) console.warn('Aucun dossier de renders/ n’est complet.');
+  if (!items.length) {
+    hideLoader();
+    console.warn('Aucun dossier de renders/ n’est complet.');
+  }
 })();
 </script>
 </body>

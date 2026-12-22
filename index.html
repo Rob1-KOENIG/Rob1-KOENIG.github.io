@@ -151,11 +151,12 @@ body.light-theme .stage::before{opacity:1}
 <button id="theme-toggle" class="fab-theme" type="button" aria-label="Toggle theme"><span id="theme-icon">☀️</span></button>
 <script type="module">
 // Un dossier par projet dans renders/. id = projet ouvert par « View project ».
-const IMAGES = 72;
+const COUNTS = [360, 180, 144]; // nombres d'images acceptés par dossier
+const TOUR = 14000;            // durée d'un tour, en ms
 const projects = [
   { folder: 'flight-controller', id: 'water-rocket-fc', name: 'Flight controller', text: '40 mm circular PCB for parachute deployment.' },
   { folder: 'crypto-terminal', id: 'acp127-crypto-hackathon', name: 'Crypto terminal', text: 'ACP 127 terminal built during a defense hackathon.' },
-  { folder: 'hydrogen_boat', id: 'boat-hull-simulation', name: 'Boat hull', text: 'Model hull studied for buoyancy and stability.' },
+  { folder: 'boat-hull', id: 'boat-hull-simulation', name: 'Boat hull', text: 'Model hull studied for buoyancy and stability.' },
   { folder: 'tube-amp', id: 'tube-amp', name: 'Tube amplifier', text: 'Mono push-pull amplifier with EL34 power tubes.' },
   { folder: 'light-box', id: 'rgbw-led-controller', name: 'Light box', text: 'ESP32-C3 RGBW lamp with a custom controller board.' },
   { folder: 'turntable-cabinet', id: 'turntable-horn-cabinet', name: 'Turntable cabinet', text: 'All-in-one audio cabinet with a horn tweeter.' },
@@ -164,11 +165,16 @@ const projects = [
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
-const url = (p, k) => `models/${p.folder}/${String(k).padStart(2, '0')}.webp`;
+const url = (p, k) => `renders/${p.folder}/${String(k).padStart(2, '0')}.webp`;
 const exists = (u) => fetch(u, { method: 'HEAD' }).then((r) => r.ok).catch(() => false);
-// Un dossier n'est retenu que si toutes ses images sont présentes
-const complete = async (p) => (await exists(url(p, IMAGES - 1))) &&
-  (await Promise.all(Array.from({ length: IMAGES - 1 }, (_, k) => exists(url(p, k))))).every(Boolean);
+// Un dossier n'est retenu que si toutes ses images sont présentes ; renvoie leur nombre
+const complete = async (p) => {
+  for (const n of COUNTS) {
+    if (!(await exists(url(p, n - 1)))) continue;
+    if ((await Promise.all(Array.from({ length: n - 1 }, (_, k) => exists(url(p, k))))).every(Boolean)) return n;
+  }
+  return 0;
+};
 
 const canvas = document.createElement('canvas');
 canvas.id = 'spin';
@@ -180,14 +186,19 @@ const items = [];
 let index = 0, frames = [], frame = 0, ready = false, grab = null, idleAt = 0, last = 0;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+// k peut être décimal : on mélange alors les deux images voisines
 function draw(k) {
-  const img = frames[k];
+  const n = frames.length, a = Math.floor(k), t = k - a;
+  const img = frames[a % n], next = frames[(a + 1) % n];
   if (!img?.naturalWidth) return;
   if (canvas.width !== img.naturalWidth || canvas.height !== img.naturalHeight) {
     canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
   }
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(img, 0, 0);
+  ctx.globalCompositeOperation = 'lighter'; // mélange correct des images transparentes
+  ctx.globalAlpha = 1 - t; ctx.drawImage(img, 0, 0);
+  if (t > 0 && next?.naturalWidth) { ctx.globalAlpha = t; ctx.drawImage(next, 0, 0); }
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   frame = k;
 }
 
@@ -201,12 +212,12 @@ function show(i) {
   $('item-text').textContent = p.text;
   [...$('dots').children].forEach((d, k) => d.setAttribute('aria-current', k === n));
   let loaded = 0;
-  const set = frames = Array.from({ length: IMAGES }, (_, k) => {
+  const set = frames = Array.from({ length: p.count }, (_, k) => {
     const img = new Image();
     img.onload = () => {
       if (set !== frames) return;
       if (k === 0) { draw(0); canvas.style.opacity = 1; }
-      if (++loaded === IMAGES) ready = true;
+      if (++loaded === p.count) ready = true;
     };
     img.src = url(p, k);
     return img;
@@ -216,8 +227,8 @@ function show(i) {
 canvas.addEventListener('pointerdown', (e) => { grab = { x: e.clientX, frame }; canvas.setPointerCapture(e.pointerId); });
 canvas.addEventListener('pointermove', (e) => {
   if (!grab) return;
-  const step = canvas.clientWidth / IMAGES / 1.5;
-  draw(((grab.frame + Math.round((e.clientX - grab.x) / step)) % IMAGES + IMAGES) % IMAGES);
+  const n = frames.length, moved = (e.clientX - grab.x) / canvas.clientWidth * n * 1.5;
+  draw((((grab.frame + moved) % n) + n) % n);
 });
 for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, () => {
   if (grab) idleAt = performance.now() + 2000; // la rotation reprend 2 s après
@@ -227,9 +238,9 @@ for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type,
 // Rotation automatique : un tour en 9 secondes environ
 function tick(time) {
   requestAnimationFrame(tick);
-  if (!ready || still || grab || time < idleAt || time - last < 125 || document.body.classList.contains('modal-open')) return;
-  last = time;
-  draw((frame + 1) % IMAGES);
+  const dt = Math.min(time - last, 50); last = time;
+  if (!ready || still || grab || time < idleAt || scrollY > stage.offsetHeight || document.body.classList.contains('modal-open')) return;
+  draw((frame + dt / TOUR * frames.length) % frames.length);
 }
 requestAnimationFrame(tick);
 
@@ -244,7 +255,8 @@ addEventListener('keydown', (e) => {
 
 (async () => {
   for (const p of projects.map((p) => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map((x) => x[1])) {
-    if (!(await complete(p))) continue;
+    p.count = await complete(p);
+    if (!p.count) continue;
     const n = items.push(p) - 1;
     const b = document.createElement('button');
     b.textContent = p.name; b.onclick = () => show(n);
@@ -255,7 +267,7 @@ addEventListener('keydown', (e) => {
   const several = items.length > 1;
   $('prev').hidden = $('next').hidden = !several;
   $('open-project').hidden = !items.length;
-  if (!items.length) console.warn(`Aucun dossier de renders/ ne contient les ${IMAGES} images.`);
+  if (!items.length) console.warn(`Aucun dossier de renders/ n’est complet.`);
 })();
 </script>
 </body>

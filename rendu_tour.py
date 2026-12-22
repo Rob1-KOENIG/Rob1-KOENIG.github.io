@@ -4,12 +4,14 @@ import bpy, math, os
 from mathutils import Vector
 
 # ----- À MODIFIER -----
-MODELE = r"C:\Users\DB9ga\SynologyDrive\SynologyDrive\ECE\Github-portefolio\Rob1-KOENIG.github.io\models\flight-controller.glb"
-SORTIE = r"C:\Users\DB9ga\SynologyDrive\SynologyDrive\ECE\Github-portefolio\Rob1-KOENIG.github.io\models\flight-controller"
-APERCU = True        # True : une seule image pour régler ; False : le tour complet
-IMAGES = 36
-LARGEUR, HAUTEUR = 1600, 1000
-SAMPLES = 96
+SITE = r"C:\chemin\vers\site"
+NOM = "flight-controller"   # nom du dossier dans renders
+MODELE = os.path.join(SITE, "models", NOM + ".glb")
+SORTIE = os.path.join(SITE, "renders", NOM)
+APERCU = False       # True : une seule image pour régler ; False : le tour complet
+IMAGES = 180
+LARGEUR, HAUTEUR = 1200, 750
+SAMPLES = 32
 ELEVATION = 28       # angle de la caméra, en degrés
 # ----------------------
 
@@ -53,13 +55,13 @@ cam = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
 scene.collection.objects.link(cam)
 cam.data.lens = 70
 angle_y = 2 * math.atan(18 / 70 * HAUTEUR / LARGEUR)
-dist = 1.05 / math.sin(angle_y / 2)
+dist = 0.92 / math.sin(angle_y / 2)
 a = math.radians(ELEVATION)
 viser(cam, (0, -dist * math.cos(a), dist * math.sin(a)))
 scene.camera = cam
 
 # Studio : trois grandes boîtes à lumière
-for nom, pos, puissance, taille in [("Principale", (-3, -3, 4), 220, 2.5),
+for nom, pos, puissance, taille in [("Principale", (-3, -3, 4), 150, 4),
                                     ("Debouchage", (4, -2, 1.5), 60, 4),
                                     ("Contour", (1, 4, 3), 180, 1.5)]:
     data = bpy.data.lights.new(nom, 'AREA')
@@ -84,6 +86,8 @@ bpy.context.object.is_shadow_catcher = True
 scene.render.engine = 'CYCLES'
 scene.cycles.samples = SAMPLES
 scene.cycles.use_denoising = True
+scene.cycles.adaptive_threshold = 0.03
+scene.render.use_persistent_data = True   # ne recharge pas la scène à chaque image
 try:
     prefs = bpy.context.preferences.addons['cycles'].preferences
     for type_gpu in ('OPTIX', 'CUDA', 'HIP', 'METAL', 'ONEAPI'):

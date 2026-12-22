@@ -155,7 +155,7 @@ const IMAGES = 72;
 const projects = [
   { folder: 'flight-controller', id: 'water-rocket-fc', name: 'Flight controller', text: '40 mm circular PCB for parachute deployment.' },
   { folder: 'crypto-terminal', id: 'acp127-crypto-hackathon', name: 'Crypto terminal', text: 'ACP 127 terminal built during a defense hackathon.' },
-  { folder: 'boat-hull', id: 'boat-hull-simulation', name: 'Boat hull', text: 'Model hull studied for buoyancy and stability.' },
+  { folder: 'hydrogen_boat', id: 'boat-hull-simulation', name: 'Boat hull', text: 'Model hull studied for buoyancy and stability.' },
   { folder: 'tube-amp', id: 'tube-amp', name: 'Tube amplifier', text: 'Mono push-pull amplifier with EL34 power tubes.' },
   { folder: 'light-box', id: 'rgbw-led-controller', name: 'Light box', text: 'ESP32-C3 RGBW lamp with a custom controller board.' },
   { folder: 'turntable-cabinet', id: 'turntable-horn-cabinet', name: 'Turntable cabinet', text: 'All-in-one audio cabinet with a horn tweeter.' },
@@ -164,7 +164,7 @@ const projects = [
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
-const url = (p, k) => `renders/${p.folder}/${String(k).padStart(2, '0')}.webp`;
+const url = (p, k) => `models/${p.folder}/${String(k).padStart(2, '0')}.webp`;
 const exists = (u) => fetch(u, { method: 'HEAD' }).then((r) => r.ok).catch(() => false);
 // Un dossier n'est retenu que si toutes ses images sont présentes
 const complete = async (p) => (await exists(url(p, IMAGES - 1))) &&

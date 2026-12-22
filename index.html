@@ -91,7 +91,7 @@ body.light-theme .stage::before{opacity:1}
 @media(max-width:640px){.modal-overlay .modal-dialog{width:100%;border-radius:0}.modal-overlay .modal-header{padding:4rem 1.25rem 0}.modal-overlay .modal-body{padding:1.5rem 1.25rem}}
 .stage::before{background:radial-gradient(ellipse at 50% 40%,#e9eaec,#b9bbc1 85%)}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.8/build/index.module.js","three-gpu-pathtracer":"https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.23/build/index.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
 <nav><a href="#">Robin Koenig</a><div><a href="#work">Work</a><a href="Robin-Koenig-CV.pdf" target="_blank">CV</a><a href="https://www.linkedin.com/in/robin-koenig-915526179/" target="_blank">LinkedIn</a><a href="https://fr.fiverr.com/robin_koenig" target="_blank">Fiverr</a><a href="mailto:robin.koenig@edu.ece.fr">Email</a></div></nav>
@@ -100,7 +100,7 @@ body.light-theme .stage::before{opacity:1}
   <button class="arrow" id="next" aria-label="Next model">›</button>
   <div class="caption">
     <div><h1 id="item-name">Robin Koenig</h1><p id="item-text">Embedded systems and hardware engineer.</p></div>
-    <div><button id="raytrace" aria-pressed="false">Ray-traced view</button> <button id="explode">Explode view</button> <button id="open-project">View project</button></div>
+    <div><button id="explode">Explode view</button> <button id="open-project">View project</button></div>
     <div class="dots" id="dots"></div>
   </div>
 </div></header>
@@ -152,6 +152,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -198,6 +199,11 @@ try {
   const studio = new THREE.DataTexture(px, W, H, THREE.RGBAFormat, THREE.FloatType);
   Object.assign(studio, { mapping: THREE.EquirectangularReflectionMapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true });
   scene.environment = studio;
+  // Si hdri/studio.hdr existe, il remplace le studio généré (reflets réalistes)
+  new RGBELoader().load('hdri/studio.hdr', (hdr) => {
+    hdr.mapping = THREE.EquirectangularReflectionMapping;
+    scene.environment = hdr;
+  }, undefined, () => {});
   scene.environmentIntensity = .9;
   const key = new THREE.DirectionalLight(0xfff6ec, 1.8);
   key.position.set(3, 6, 3); key.castShadow = true;
@@ -245,7 +251,7 @@ try {
         const src = o.geometry, m = o.material;
         if (Array.isArray(m) || o.isSkinnedMesh || o.isInstancedMesh || o.matrixWorld.determinant() < 0) throw new Error('non fusionnable');
         const g = src.index ? src.toNonIndexed() : src.clone();
-        const keep = ['position', 'normal', ...(m.map || m.normalMap ? ['uv'] : []), ...(m.vertexColors ? ['color'] : [])];
+        const keep = ['position', 'normal', ...(m.map || m.normalMap || m.roughnessMap || m.metalnessMap || m.emissiveMap || m.aoMap ? ['uv', 'uv1'] : []), ...(m.vertexColors ? ['color'] : [])];
         Object.keys(g.attributes).forEach((n) => { if (!keep.includes(n)) g.deleteAttribute(n); });
         g.morphAttributes = {};
         // Les attributs compressés sont reconvertis en décimaux avant transformation
@@ -303,54 +309,7 @@ try {
     return cache.get(item);
   };
 
-  // Vrai lancer de rayons : l'image s'affine tant qu'on ne touche à rien
-  let tracer = null, tracing = false;
-  function stopTrace() {
-    tracing = false;
-    $('raytrace').textContent = 'Ray-traced view';
-    $('raytrace').setAttribute('aria-pressed', false);
-  }
-  $('raytrace').onclick = async () => {
-    if (tracing) return stopTrace();
-    if (!current) return;
-    const model = current, button = $('raytrace');
-    button.textContent = 'Preparing…'; button.disabled = true;
-    try {
-      const { WebGLPathTracer } = await import('three-gpu-pathtracer');
-      await new Promise((r) => setTimeout(r, 50));
-      if (model !== current) throw new Error('modèle changé');
-      exploded = false; $('explode').textContent = 'Explode view';
-      const u = model.userData;
-      u.moving = 0;
-      u.parts.children.forEach((o) => o.position.copy(o.userData.home));
-      if (u.merged) { u.merged.visible = true; u.model.visible = false; }
-      const light = document.body.classList.contains('light-theme');
-      const shot = new THREE.Scene();
-      shot.environment = studio; shot.environmentIntensity = .9;
-      shot.background = new THREE.Color(light ? 0xd5d6da : 0x14161a);
-      const copy = model.clone();
-      copy.children.filter((c) => !c.visible).forEach((c) => copy.remove(c));
-      const ground = new THREE.Mesh(new THREE.CircleGeometry(30, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: light ? 0xcfd0d4 : 0x17191d, roughness: .35 }));
-      ground.position.y = floor.position.y;
-      shot.add(copy, ground, key.clone(), rim.clone());
-      shot.updateMatrixWorld(true);
-      tracer ??= new WebGLPathTracer(renderer);
-      tracer.tiles.set(2, 2);
-      tracer.setScene(shot, camera);
-      tracing = true;
-      button.textContent = 'Back to live view';
-      button.setAttribute('aria-pressed', true);
-    } catch (e) {
-      console.error(e);
-      button.textContent = 'Ray-traced view';
-    }
-    button.disabled = false;
-  };
-  canvas.addEventListener('pointerdown', stopTrace);
-  $('theme-toggle').addEventListener('click', stopTrace);
-
   async function show(i) {
-    stopTrace();
     const n = index = (i + items.length) % items.length;
     const item = items[n];
     canvas.style.opacity = 0;
@@ -384,12 +343,12 @@ try {
   });
   $('prev').onclick = () => show(index - 1);
   $('next').onclick = () => show(index + 1);
-  $('explode').onclick = () => { if (!current) return; stopTrace(); exploded = !exploded; current.userData.moving = 90; $('explode').textContent = exploded ? 'Assemble' : 'Explode view'; };
+  $('explode').onclick = () => { if (!current) return; exploded = !exploded; current.userData.moving = 90; $('explode').textContent = exploded ? 'Assemble' : 'Explode view'; };
   $('open-project').onclick = () => document.querySelector(`.card-img-wrapper[data-id="${items[index].id}"]`)?.click();
 
   new ResizeObserver(() => {
     const { clientWidth: w, clientHeight: h } = stage;
-    stopTrace(); renderer.setSize(w, h); camera.aspect = w / h;
+    renderer.setSize(w, h); camera.aspect = w / h;
     camera.fov = w < h ? 50 : 32; camera.updateProjectionMatrix();
   }).observe(stage);
 
@@ -399,7 +358,6 @@ try {
   renderer.setAnimationLoop((time) => {
     const dt = time - last; last = time;
     if (!visible) return; // rien à dessiner quand le carrousel est hors écran
-    if (tracing) { if (tracer.samples < 300) tracer.renderSample(); return; }
     // Baisse la résolution si l'appareil peine
     if (dt < 250) { slow += dt; frames++; }
     if (frames === 60) {

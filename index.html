@@ -203,7 +203,10 @@ try {
   new RGBELoader().load('hdri/studio.hdr', (hdr) => {
     hdr.mapping = THREE.EquirectangularReflectionMapping;
     scene.environment = hdr;
-  }, undefined, () => {});
+    scene.environmentIntensity = 1;
+    key.intensity = .8; rim.intensity = 0; // le HDRI devient la source principale
+    console.info('HDRI chargé');
+  }, undefined, (e) => console.warn('HDRI non chargé : hdri/studio.hdr', e));
   scene.environmentIntensity = .9;
   const key = new THREE.DirectionalLight(0xfff6ec, 1.8);
   key.position.set(3, 6, 3); key.castShadow = true;
@@ -291,7 +294,10 @@ try {
     model.updateMatrixWorld(true);
     parts.children.forEach((o) => {
       const part = new THREE.Box3().setFromObject(o);
-      const d = part.isEmpty() ? new THREE.Vector3() : part.getCenter(new THREE.Vector3()).sub(c).multiplyScalar(.7);
+      // Textes, sérigraphie, vernis et pistes restent en place (très fins ou nommés ainsi)
+      const e = part.getSize(new THREE.Vector3());
+      const fixed = Math.min(e.x, e.y, e.z) < size.length() * .004 || /silk|mask|text|copper|track|zone|pad|_pcb|board/i.test(o.name);
+      const d = part.isEmpty() || fixed ? new THREE.Vector3() : part.getCenter(new THREE.Vector3()).sub(c).multiplyScalar(.7);
       o.userData.home = o.position.clone();
       o.userData.away = parts.worldToLocal(o.getWorldPosition(new THREE.Vector3()).add(d));
     });

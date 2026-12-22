@@ -152,7 +152,10 @@ body.light-theme .stage::before{opacity:1}
 <script type="module">
 // Un dossier par projet dans renders/. id = projet ouvert par « View project ».
 const COUNTS = [360, 180, 144]; // nombres d'images acceptés par dossier
-const TOUR = 14000;            // durée d'un tour, en ms
+const TOUR = 14000;            // durée d'un tour en auto-spin, en ms
+const DRAG_SENSITIVITY = 1.5;  // tours écran -> tours modèle
+const INERTIA_DAMPING = 0.90;  // plus proche de 1 = glisse plus longtemps au relâcher
+const AUTO_RAMP_MS = 900;      // durée de montée progressive de l'auto-spin
 const projects = [
   { folder: 'flight-controller', id: 'water-rocket-fc', name: 'Flight controller', text: '40 mm circular PCB for parachute deployment.' },
   { folder: 'crypto-terminal', id: 'acp127-crypto-hackathon', name: 'Crypto terminal', text: 'ACP 127 terminal built during a defense hackathon.' },
@@ -165,15 +168,21 @@ const projects = [
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
-const url = (p, k) => `renders/${p.folder}/${String(k).padStart(2, '0')}.webp`;
+const pad3 = (k) => String(k).padStart(3, '0');
+const pad2 = (k) => String(k).padStart(2, '0');
+const url = (p, k, digits = 3) => `renders/${p.folder}/${digits === 3 ? pad3(k) : pad2(k)}.webp`;
 const exists = (u) => fetch(u, { method: 'HEAD' }).then((r) => r.ok).catch(() => false);
-// Un dossier n'est retenu que si toutes ses images sont présentes ; renvoie leur nombre
-const complete = async (p) => {
-  for (const n of COUNTS) {
-    if (!(await exists(url(p, n - 1)))) continue;
-    if ((await Promise.all(Array.from({ length: n - 1 }, (_, k) => exists(url(p, k))))).every(Boolean)) return n;
+
+// Détecte le format (3 chiffres prioritaire pour 360 images) et vérifie les bornes
+const detectFolder = async (p) => {
+  for (const digits of [3, 2]) {
+    for (const n of COUNTS) {
+      if (await exists(url(p, 0, digits)) && await exists(url(p, n - 1, digits))) {
+        return { count: n, digits };
+      }
+    }
   }
-  return 0;
+  return null;
 };
 
 const canvas = document.createElement('canvas');
@@ -183,64 +192,145 @@ stage.prepend(canvas);
 const ctx = canvas.getContext('2d');
 
 const items = [];
-let index = 0, frames = [], frame = 0, ready = false, grab = null, idleAt = 0, last = 0;
+let index = 0;
+let frames = [];
+let frame = 0;        // position courante (peut être décimale)
+let targetFrame = 0;  // cible pour l'amorti au drag
+let vel = 0;          // vitesse d'inertie (frames / frame)
+let autoGain = 0;     // 0 -> 1 pour démarrage/arrêt doux de l'auto-spin
+let ready = false;
+let grab = null;
+let idleAt = 0;
+let lastTime = 0;
+let loadToken = 0;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// k peut être décimal : on mélange alors les deux images voisines
+const mod = (x, n) => ((x % n) + n) % n;
+
 function draw(k) {
-  const n = frames.length, a = Math.floor(k), t = k - a;
-  const img = frames[a % n], next = frames[(a + 1) % n];
+  const n = frames.length;
+  if (!n) return;
+  const idx = mod(Math.round(k), n);
+  const img = frames[idx];
   if (!img?.naturalWidth) return;
   if (canvas.width !== img.naturalWidth || canvas.height !== img.naturalHeight) {
-    canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
   }
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.globalCompositeOperation = 'lighter'; // mélange correct des images transparentes
-  ctx.globalAlpha = 1 - t; ctx.drawImage(img, 0, 0);
-  if (t > 0 && next?.naturalWidth) { ctx.globalAlpha = t; ctx.drawImage(next, 0, 0); }
-  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  ctx.drawImage(img, 0, 0);
   frame = k;
 }
 
 function show(i) {
   if (!items.length) return;
-  const n = index = (i + items.length) % items.length, p = items[n];
-  ready = false; grab = null; frame = 0;
+  const n = index = mod(i, items.length);
+  const p = items[n];
+  const token = ++loadToken;
+
+  ready = false;
+  grab = null;
+  frame = targetFrame = 0;
+  vel = 0;
+  autoGain = 0;
   canvas.style.opacity = 0;
   canvas.setAttribute('aria-label', p.name);
   $('item-name').textContent = p.name;
   $('item-text').textContent = p.text;
   [...$('dots').children].forEach((d, k) => d.setAttribute('aria-current', k === n));
+
   let loaded = 0;
   const set = frames = Array.from({ length: p.count }, (_, k) => {
     const img = new Image();
+    img.decoding = 'async';
     img.onload = () => {
-      if (set !== frames) return;
-      if (k === 0) { draw(0); canvas.style.opacity = 1; }
+      if (token !== loadToken || set !== frames) return;
+      if (k === 0) {
+        draw(0);
+        canvas.style.opacity = 1;
+      }
       if (++loaded === p.count) ready = true;
     };
-    img.src = url(p, k);
+    img.src = url(p, k, p.digits);
     return img;
   });
 }
 
-canvas.addEventListener('pointerdown', (e) => { grab = { x: e.clientX, frame }; canvas.setPointerCapture(e.pointerId); });
-canvas.addEventListener('pointermove', (e) => {
-  if (!grab) return;
-  const n = frames.length, moved = (e.clientX - grab.x) / canvas.clientWidth * n * 1.5;
-  draw((((grab.frame + moved) % n) + n) % n);
-});
-for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, () => {
-  if (grab) idleAt = performance.now() + 2000; // la rotation reprend 2 s après
-  grab = null;
+canvas.addEventListener('pointerdown', (e) => {
+  if (!frames.length) return;
+  grab = { x: e.clientX, lastX: e.clientX, lastT: performance.now(), target: targetFrame };
+  vel = 0;
+  autoGain = 0;
+  canvas.style.cursor = 'grabbing';
+  canvas.setPointerCapture(e.pointerId);
 });
 
-// Rotation automatique : un tour en 9 secondes environ
+canvas.addEventListener('pointermove', (e) => {
+  if (!grab || !frames.length) return;
+  const now = performance.now();
+  const n = frames.length;
+  const dxTotal = e.clientX - grab.x;
+  const deltaFrames = (dxTotal / Math.max(canvas.clientWidth, 1)) * n * DRAG_SENSITIVITY;
+  targetFrame = grab.target + deltaFrames;
+
+  const dt = Math.max(now - grab.lastT, 1);
+  const stepFrames = ((e.clientX - grab.lastX) / Math.max(canvas.clientWidth, 1)) * n * DRAG_SENSITIVITY;
+  // Lissage de la vitesse instantanée pour l'inertie au relâcher
+  vel = vel * 0.5 + (stepFrames / dt) * 16.67 * 0.5;
+
+  grab.lastX = e.clientX;
+  grab.lastT = now;
+});
+
+for (const type of ['pointerup', 'pointercancel']) {
+  canvas.addEventListener(type, () => {
+    if (!grab) return;
+    grab = null;
+    canvas.style.cursor = 'grab';
+    idleAt = performance.now() + 1800; // pause avant reprise douce
+  });
+}
+
 function tick(time) {
   requestAnimationFrame(tick);
-  const dt = Math.min(time - last, 50); last = time;
-  if (!ready || still || grab || time < idleAt || scrollY > stage.offsetHeight || document.body.classList.contains('modal-open')) return;
-  draw((frame + dt / TOUR * frames.length) % frames.length);
+  if (!lastTime) lastTime = time;
+  const dtMs = Math.min(time - lastTime, 50);
+  lastTime = time;
+
+  const n = frames.length;
+  const paused = !n || still || document.body.classList.contains('modal-open') || document.hidden;
+  if (paused) return;
+
+  const inView = scrollY <= stage.offsetHeight;
+
+  if (grab) {
+    // Suivi amorti pendant le drag (évite les crans brusques)
+    frame += (targetFrame - frame) * 0.32;
+    draw(frame);
+    return;
+  }
+
+  // Inertie après relâchement
+  if (Math.abs(vel) > 0.005) {
+    targetFrame += vel;
+    vel *= Math.pow(INERTIA_DAMPING, dtMs / 16.67);
+    frame += (targetFrame - frame) * 0.25;
+    draw(frame);
+    return;
+  }
+  vel = 0;
+
+  // Rotation automatique avec démarrage / arrêt progressif
+  const wantAuto = ready && inView && time >= idleAt;
+  const rampStep = dtMs / AUTO_RAMP_MS;
+  autoGain = wantAuto ? Math.min(1, autoGain + rampStep) : Math.max(0, autoGain - rampStep * 2);
+
+  if (autoGain > 0.001) {
+    const speed = (dtMs / TOUR) * n * autoGain;
+    targetFrame += speed;
+    frame = targetFrame;
+    draw(frame);
+  }
 }
 requestAnimationFrame(tick);
 
@@ -249,17 +339,21 @@ $('next').onclick = () => show(index + 1);
 $('open-project').onclick = () => document.querySelector(`.card-img-wrapper[data-id="${items[index]?.id}"]`)?.click();
 addEventListener('keydown', (e) => {
   if (document.body.classList.contains('modal-open') || scrollY > stage.offsetHeight / 2) return;
-  if (e.key === 'ArrowLeft') show(index - 1);
-  if (e.key === 'ArrowRight') show(index + 1);
+  if (e.key === 'ArrowLeft') { vel = -2.5; targetFrame -= 6; idleAt = performance.now() + 2000; }
+  if (e.key === 'ArrowRight') { vel = 2.5; targetFrame += 6; idleAt = performance.now() + 2000; }
 });
 
 (async () => {
-  for (const p of projects.map((p) => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map((x) => x[1])) {
-    p.count = await complete(p);
-    if (!p.count) continue;
+  const shuffled = projects.map((p) => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+  for (const p of shuffled) {
+    const info = await detectFolder(p);
+    if (!info) continue;
+    p.count = info.count;
+    p.digits = info.digits;
     const n = items.push(p) - 1;
     const b = document.createElement('button');
-    b.textContent = p.name; b.onclick = () => show(n);
+    b.textContent = p.name;
+    b.onclick = () => show(n);
     $('dots').append(b);
     if (n === 0) show(0);
     if (items.length === 3) break;
@@ -267,7 +361,7 @@ addEventListener('keydown', (e) => {
   const several = items.length > 1;
   $('prev').hidden = $('next').hidden = !several;
   $('open-project').hidden = !items.length;
-  if (!items.length) console.warn(`Aucun dossier de renders/ n’est complet.`);
+  if (!items.length) console.warn('Aucun dossier de renders/ n’est complet.');
 })();
 </script>
 </body>

@@ -93,9 +93,23 @@ body.light-theme .stage::before{opacity:1}
 #spin{position:absolute;left:0;top:10%;width:100%;height:68%;object-fit:contain;cursor:grab;touch-action:pan-y;user-select:none}
 #spin[hidden]{display:none}
 #spin{position:absolute;left:0;top:10%;width:100%;height:68%;object-fit:contain;cursor:grab;touch-action:pan-y;transition:opacity .5s;user-select:none}
+html.loading{overflow:hidden}
+#curtain{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.25rem;background:#0c0d0f;color:#f4f4f2;transition:transform 1s cubic-bezier(.76,0,.24,1),visibility 0s 1s}
+#curtain.up{transform:translateY(-100%);visibility:hidden}
+#curtain strong{font-size:clamp(2rem,6vw,3.5rem);font-weight:500;letter-spacing:-.03em}
+#curtain span{color:#9a9ca3}
+#curtain div{width:min(260px,60vw);height:2px;background:#ffffff22;overflow:hidden}
+#curtain i{display:block;height:100%;background:#f4f4f2;transform:scaleX(0);transform-origin:left;transition:transform .25s}
 </style>
 </head>
 <body>
+<div id="curtain" role="status"><strong>Portfolio</strong><span>Robin Koenig · Loading</span><div><i id="curtain-bar"></i></div></div>
+<script>
+  // Script à part : le rideau se lève même si le reste échoue
+  document.documentElement.classList.add('loading');
+  window.liftCurtain = () => { document.getElementById('curtain').classList.add('up'); document.documentElement.classList.remove('loading'); };
+  setTimeout(window.liftCurtain, 15000);
+</script>
 <nav><a href="#">Robin Koenig</a><div><a href="#work">Work</a><a href="Robin-Koenig-CV.pdf" target="_blank">CV</a><a href="https://www.linkedin.com/in/robin-koenig-915526179/" target="_blank">LinkedIn</a><a href="https://fr.fiverr.com/robin_koenig" target="_blank">Fiverr</a><a href="mailto:robin.koenig@edu.ece.fr">Email</a></div></nav>
 <header class="stage" id="showcase"><div id="stage" style="position:absolute;inset:0">
   <button class="arrow" id="prev" aria-label="Previous model">‹</button>
@@ -151,15 +165,14 @@ body.light-theme .stage::before{opacity:1}
 <button id="theme-toggle" class="fab-theme" type="button" aria-label="Toggle theme"><span id="theme-icon">☀️</span></button>
 <script type="module">
 // Un dossier par projet dans renders/. id = projet ouvert par « View project ».
-const COUNTS = [360, 180, 144, 60];
-const MIN_FRAMES_TO_SPIN = 10; // lance l'autospin dès 10 images en cache
-const LOADER_MAX_MS = 1800;     // filet de sécurité pour ne jamais bloquer l'affichage
-const TOUR = 14000;
-const DRAG_SENSITIVITY = 1.5;
-const INERTIA_DAMPING = 0.90;
-const AUTO_RAMP_MS = 900;
-const DRAG_LAMBDA = 18;
-const INERTIA_LAMBDA = 9;
+const COUNTS = [360, 180, 144, 72, 60];
+const TOUR = 16;    // secondes par tour
+const AMORTI = 12;  // suivi du doigt : plus petit = plus mou
+const ELAN = 2.5;   // freinage après avoir lâché
+const PAUSE = 1800; // ms avant le retour de la rotation automatique
+const small = matchMedia('(max-width: 700px)').matches;
+const MAX_FRAMES = small ? 90 : 180; // images décodées gardées en mémoire
+const WIDTH = small ? 640 : 960;     // largeur de décodage
 
 const projects = [
   { folder: 'flight-controller', id: 'water-rocket-fc', name: 'Flight controller', text: '40 mm circular PCB for parachute deployment.' },
@@ -173,23 +186,16 @@ const projects = [
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
-const pad3 = (k) => String(k).padStart(3, '0');
-const pad2 = (k) => String(k).padStart(2, '0');
-const url = (p, k, digits = 3) => `renders/${p.folder}/${digits === 3 ? pad3(k) : pad2(k)}.webp`;
-const exists = (u) => fetch(u, { method: 'HEAD' }).then((r) => r.ok).catch(() => false);
 const mod = (x, n) => ((x % n) + n) % n;
-const smoothFactor = (lambda, dtMs) => 1 - Math.exp(-lambda * (dtMs / 1000));
-
-const detectFolder = async (p) => {
-  for (const digits of [3, 2]) {
-    for (const n of COUNTS) {
-      if (await exists(url(p, 0, digits)) && await exists(url(p, n - 1, digits))) {
-        return { count: n, digits };
-      }
-    }
+const url = (p, k) => `renders/${p.folder}/${String(k).padStart(p.digits, '0')}.webp`;
+const exists = (u) => fetch(u, { method: 'HEAD' }).then((r) => r.ok).catch(() => false);
+async function detect(p) {
+  for (const digits of [3, 2]) for (const count of COUNTS) {
+    Object.assign(p, { digits, count });
+    if (await exists(url(p, count - 1)) && await exists(url(p, 0))) return true;
   }
-  return null;
-};
+  return false;
+}
 
 const canvas = document.createElement('canvas');
 canvas.id = 'spin';
@@ -197,194 +203,101 @@ canvas.setAttribute('role', 'img');
 stage.prepend(canvas);
 const ctx = canvas.getContext('2d');
 
-const loader = document.createElement('div');
-loader.className = 'stage-loader';
-loader.setAttribute('aria-hidden', 'true');
-stage.append(loader);
-
-let loaderTimer = null;
-function hideLoader() {
-  clearTimeout(loaderTimer);
-  loader.classList.add('is-done');
-}
-function showLoader() {
-  clearTimeout(loaderTimer);
-  loader.classList.remove('is-done');
-  loaderTimer = setTimeout(hideLoader, LOADER_MAX_MS);
-}
-
 const items = [];
-let index = 0;
-let frames = [];
-let frame = 0;
-let targetFrame = 0;
-let vel = 0;
-let autoGain = 0;
-let canSpin = false;
-let inView = true;
-let grab = null;
-let idleAt = 0;
-let lastTime = 0;
-let loadToken = 0;
-let lastDrawnIdx = -1;
+let index = 0, frames = [], token = 0, grab = null, idleAt = 0, last = 0;
+let angle = 0, target = 0, speed = 0, drawn = -1, inView = true;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+new IntersectionObserver((e) => { inView = e[0].isIntersecting; }).observe(stage);
 
-new IntersectionObserver(
-  (entries) => { inView = entries[0]?.isIntersecting ?? true; },
-  { threshold: 0.15 }
-).observe(stage);
-
-function findReadyFrame(targetIdx) {
-  const n = frames.length;
-  if (!n) return null;
-  const direct = frames[targetIdx];
-  if (direct?.naturalWidth) return { img: direct, idx: targetIdx };
-  for (let offset = 1; offset < n; offset++) {
-    const right = (targetIdx + offset) % n;
-    if (frames[right]?.naturalWidth) return { img: frames[right], idx: right };
-    const left = (targetIdx - offset + n) % n;
-    if (frames[left]?.naturalWidth) return { img: frames[left], idx: left };
-  }
-  return null;
+// Fichiers compressés gardés en cache ; 8 téléchargements à la fois au maximum
+const blobs = new Map();
+const blob = (u) => {
+  if (!blobs.has(u)) blobs.set(u, fetch(u).then((r) => (r.ok ? r.blob() : Promise.reject(new Error(u)))).catch((e) => { blobs.delete(u); throw e; }));
+  return blobs.get(u);
+};
+async function pool(list, job) {
+  let next = 0;
+  await Promise.all(Array.from({ length: 8 }, async () => { while (next < list.length) await job(list[next++]); }));
 }
+const wanted = (p) => {
+  const stride = Math.ceil(p.count / MAX_FRAMES);
+  return Array.from({ length: Math.ceil(p.count / stride) }, (_, k) => url(p, k * stride));
+};
 
-function draw(k) {
-  const n = frames.length;
-  if (!n) return;
-  const targetIdx = mod(Math.round(k), n);
-  const picked = findReadyFrame(targetIdx);
-  if (!picked) return;
-
-  const { img, idx } = picked;
-  if (canvas.width !== img.naturalWidth || canvas.height !== img.naturalHeight) {
-    canvas.width = img.naturalWidth;
-    canvas.height = img.naturalHeight;
-  }
-  if (idx !== lastDrawnIdx) {
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.globalAlpha = 1;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(img, 0, 0);
-    lastDrawnIdx = idx;
-  }
-  frame = k;
-}
-
-function show(i) {
+// Toutes les images sont décodées AVANT de tourner : plus de décodage pendant l'animation
+async function show(i, progress = () => {}) {
   if (!items.length) return;
-  const n = index = mod(i, items.length);
-  const p = items[n];
-  const token = ++loadToken;
-
-  canSpin = false;
-  grab = null;
-  frame = targetFrame = 0;
-  lastDrawnIdx = -1;
-  vel = 0;
-  autoGain = 0;
+  const n = index = mod(i, items.length), p = items[n], mine = ++token;
+  frames.forEach((f) => f.close());
+  frames = []; grab = null; angle = target = speed = 0; drawn = -1;
   canvas.style.opacity = 0;
-  showLoader();
-
   canvas.setAttribute('aria-label', p.name);
   $('item-name').textContent = p.name;
-  $('item-text').textContent = p.text;
+  $('item-text').textContent = 'Loading…';
   [...$('dots').children].forEach((d, k) => d.setAttribute('aria-current', k === n));
-
-  let loaded = 0;
-  const minRequired = Math.min(MIN_FRAMES_TO_SPIN, p.count);
-
-  const set = frames = Array.from({ length: p.count }, (_, k) => {
-    const img = new Image();
-    img.decoding = 'async';
-    img.onload = () => {
-      if (token !== loadToken || set !== frames) return;
-      loaded++;
-      if (k === 0 && lastDrawnIdx === -1) {
-        draw(0);
-        canvas.style.opacity = 1;
-        hideLoader();
-      }
-      if (loaded >= minRequired) {
-        canSpin = true;
-        if (canvas.style.opacity === '0') {
-          draw(frame);
-          canvas.style.opacity = 1;
-          hideLoader();
-        }
-      }
-    };
-    img.src = url(p, k, p.digits);
-    return img;
+  const urls = wanted(p), set = new Array(urls.length);
+  let done = 0;
+  await pool(urls.map((u, k) => [u, k]), async ([u, k]) => {
+    if (mine !== token) return;
+    try {
+      const bmp = await createImageBitmap(await blob(u), { resizeWidth: WIDTH, resizeQuality: 'high' });
+      if (mine !== token) return bmp.close();
+      set[k] = bmp;
+    } catch (e) { console.warn('Image manquante', u); }
+    done++;
+    progress(done / urls.length);
+    if (mine === token) $('item-text').textContent = `Loading ${Math.round(done / urls.length * 100)} %`;
   });
+  if (mine !== token) return;
+  frames = set.filter(Boolean);
+  if (!frames.length) return;
+  canvas.width = frames[0].width; canvas.height = frames[0].height;
+  $('item-text').textContent = p.text;
+  canvas.style.opacity = 1;
+}
+
+// Mélange des deux images voisines pour un mouvement continu
+function draw(k) {
+  const a = Math.floor(k) % frames.length, t = k - Math.floor(k);
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 1 - t; ctx.drawImage(frames[a], 0, 0);
+  ctx.globalAlpha = t; ctx.drawImage(frames[(a + 1) % frames.length], 0, 0);
+  ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
 }
 
 canvas.addEventListener('pointerdown', (e) => {
-  if (!frames.length) return;
-  grab = { x: e.clientX, lastX: e.clientX, lastT: performance.now(), target: targetFrame };
-  vel = 0;
-  autoGain = 0;
-  canvas.style.cursor = 'grabbing';
+  target = angle; speed = 0;
+  grab = { x: e.clientX, time: performance.now(), v: 0 };
   canvas.setPointerCapture(e.pointerId);
 });
-
 canvas.addEventListener('pointermove', (e) => {
-  if (!grab || !frames.length) return;
-  const now = performance.now();
-  const n = frames.length;
-  const deltaFrames = ((e.clientX - grab.x) / Math.max(canvas.clientWidth, 1)) * n * DRAG_SENSITIVITY;
-  targetFrame = grab.target + deltaFrames;
-
-  const dt = Math.max(now - grab.lastT, 1);
-  const stepFrames = ((e.clientX - grab.lastX) / Math.max(canvas.clientWidth, 1)) * n * DRAG_SENSITIVITY;
-  vel = vel * 0.5 + (stepFrames / dt) * 16.67 * 0.5;
-
-  grab.lastX = e.clientX;
-  grab.lastT = now;
+  if (!grab) return;
+  const now = performance.now(), move = (e.clientX - grab.x) / canvas.clientWidth;
+  target += move;
+  grab.v = grab.v * .6 + (move / Math.max(now - grab.time, 8) * 1000) * .4;
+  grab.x = e.clientX; grab.time = now;
 });
-
-for (const type of ['pointerup', 'pointercancel']) {
-  canvas.addEventListener(type, () => {
-    if (!grab) return;
-    grab = null;
-    canvas.style.cursor = 'grab';
-    idleAt = performance.now() + 1800;
-  });
-}
+for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, () => {
+  if (!grab) return;
+  speed = performance.now() - grab.time < 80 ? Math.max(-1.2, Math.min(1.2, grab.v)) : 0;
+  grab = null;
+  idleAt = performance.now() + PAUSE;
+});
 
 function tick(time) {
   requestAnimationFrame(tick);
-  if (!lastTime) lastTime = time;
-  const dtMs = Math.min(time - lastTime, 50);
-  lastTime = time;
-
-  const n = frames.length;
-  if (!n || still || document.body.classList.contains('modal-open') || document.hidden) return;
-
-  if (grab) {
-    frame += (targetFrame - frame) * smoothFactor(DRAG_LAMBDA, dtMs);
-    draw(frame);
-    return;
+  const dt = Math.min(time - last, 50) / 1000; last = time;
+  if (!frames.length || !inView || document.body.classList.contains('modal-open')) { speed = 0; return; }
+  const ease = (rate) => 1 - Math.exp(-rate * dt);
+  if (grab) angle += (target - angle) * ease(AMORTI);
+  else {
+    const resting = time < idleAt;
+    speed += ((resting || still ? 0 : 1 / TOUR) - speed) * ease(resting ? ELAN : 1.2);
+    angle += speed * dt;
   }
-
-  if (Math.abs(vel) > 0.005) {
-    targetFrame += vel * (dtMs / 16.67);
-    vel *= Math.exp(-3.2 * (dtMs / 1000));
-    frame += (targetFrame - frame) * smoothFactor(INERTIA_LAMBDA, dtMs);
-    draw(frame);
-    return;
-  }
-  vel = 0;
-
-  const wantAuto = canSpin && inView && time >= idleAt;
-  const rampStep = dtMs / AUTO_RAMP_MS;
-  autoGain = wantAuto ? Math.min(1, autoGain + rampStep) : Math.max(0, autoGain - rampStep * 2);
-
-  if (autoGain > 0.001) {
-    const speed = (dtMs / TOUR) * n * autoGain;
-    targetFrame += speed;
-    frame = targetFrame;
-    draw(frame);
-  }
+  const k = mod(angle, 1) * frames.length;
+  if (Math.abs(k - drawn) > .01) { draw(k); drawn = k; }
 }
 requestAnimationFrame(tick);
 
@@ -393,33 +306,32 @@ $('next').onclick = () => show(index + 1);
 $('open-project').onclick = () => document.querySelector(`.card-img-wrapper[data-id="${items[index]?.id}"]`)?.click();
 addEventListener('keydown', (e) => {
   if (document.body.classList.contains('modal-open') || scrollY > stage.offsetHeight / 2) return;
-  if (e.key === 'ArrowLeft') { vel = -2.5; targetFrame -= 6; idleAt = performance.now() + 2000; }
-  if (e.key === 'ArrowRight') { vel = 2.5; targetFrame += 6; idleAt = performance.now() + 2000; }
+  if (e.key === 'ArrowLeft') show(index - 1);
+  if (e.key === 'ArrowRight') show(index + 1);
 });
 
+// Rideau : se lève quand le premier modèle est prêt
 (async () => {
-  showLoader();
-  const shuffled = projects.map((p) => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
-  for (const p of shuffled) {
-    const info = await detectFolder(p);
-    if (!info) continue;
-    p.count = info.count;
-    p.digits = info.digits;
-    const n = items.push(p) - 1;
-    const b = document.createElement('button');
-    b.textContent = p.name;
-    b.onclick = () => show(n);
-    $('dots').append(b);
-    if (n === 0) show(0);
-    if (items.length === 3) break;
+  const bar = $('curtain-bar');
+  try {
+    const shuffled = projects.map((p) => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+    for (const p of shuffled) {
+      if (!(await detect(p))) continue;
+      const n = items.push(p) - 1;
+      const b = document.createElement('button');
+      b.textContent = p.name; b.onclick = () => show(n);
+      $('dots').append(b);
+      if (items.length === 3) break;
+    }
+    $('prev').hidden = $('next').hidden = items.length < 2;
+    $('open-project').hidden = !items.length;
+    await show(0, (r) => { bar.style.transform = `scaleX(${r})`; });
+  } finally {
+    bar.style.transform = 'scaleX(1)';
+    setTimeout(window.liftCurtain, 300);
   }
-  const several = items.length > 1;
-  $('prev').hidden = $('next').hidden = !several;
-  $('open-project').hidden = !items.length;
-  if (!items.length) {
-    hideLoader();
-    console.warn('Aucun dossier de renders/ n’est complet.');
-  }
+  // Les autres projets se téléchargent ensuite en arrière-plan
+  for (const p of items.slice(1)) await pool(wanted(p), (u) => blob(u).catch(() => {}));
 })();
 </script>
 </body>

@@ -158,13 +158,13 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // Liste des modèles : ajoutez une ligne ici. id = projet ouvert par « View project ».
 const models = [
-  { id: 'water-rocket-fc', name: 'Flight controller', text: '40 mm circular PCB for parachute deployment.', file: 'models/flight-controller.glb' },
-  { id: 'acp127-crypto-hackathon', name: 'Crypto terminal', text: 'ACP 127 terminal built during a defense hackathon.', file: 'models/hackathon_cnd_compressed.glb' },
-  { id: 'acp127-crypto-hackathon', name: 'Cipher enclosure', text: 'Rugged 3D-printed case for the ACP 127 terminal.', file: 'models/Boitier chiffreur V1_compressed.glb' },
-  { id: 'boat-hull-simulation', name: 'Boat hull', text: 'Model hull studied for buoyancy and stability.', file: 'models/hydrogen_boat_compressed.glb' },
-  { id: 'tube-amp', name: 'Tube amplifier', text: 'Mono push-pull amplifier with EL34 power tubes.', file: 'models/tube_amp.glb' },
-  { id: 'rgbw-led-controller', name: 'Light box', text: 'ESP32-C3 RGBW lamp with a custom controller board.', file: 'models/light_box_compressed .glb' },
-  { id: 'turntable-horn-cabinet', name: 'Turntable cabinet', text: 'All-in-one audio cabinet with a horn tweeter.', file: 'models/Turntable cabinet V1.glb' }
+  { id: 'water-rocket-fc', name: 'Flight controller', text: '40 mm circular PCB for parachute deployment.', file: 'models/optimized/flight-controller.glb' },
+  { id: 'acp127-crypto-hackathon', name: 'Crypto terminal', text: 'ACP 127 terminal built during a defense hackathon.', file: 'models/optimized/hackathon_cnd_compressed.glb' },
+  { id: 'acp127-crypto-hackathon', name: 'Cipher enclosure', text: 'Rugged 3D-printed case for the ACP 127 terminal.', file: 'models/optimized/Boitier chiffreur V1_compressed.glb' },
+  { id: 'boat-hull-simulation', name: 'Boat hull', text: 'Model hull studied for buoyancy and stability.', file: 'models/optimized/hydrogen_boat_compressed.glb' },
+  { id: 'tube-amp', name: 'Tube amplifier', text: 'Mono push-pull amplifier with EL34 power tubes.', file: 'models/optimized/tube_amp.glb' },
+  { id: 'rgbw-led-controller', name: 'Light box', text: 'ESP32-C3 RGBW lamp with a custom controller board.', file: 'models/optimized/light_box_compressed .glb' },
+  { id: 'turntable-horn-cabinet', name: 'Turntable cabinet', text: 'All-in-one audio cabinet with a horn tweeter.', file: 'models/optimized/Turntable cabinet V1.glb' }
 ];
 // Trois modèles au hasard, jamais deux fois le même projet
 const items = models.map((m) => [Math.random(), m]).sort((a, b) => a[0] - b[0]).map((p) => p[1])

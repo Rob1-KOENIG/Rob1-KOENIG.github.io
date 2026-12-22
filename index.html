@@ -92,8 +92,8 @@ body.light-theme .stage::before{opacity:1}
 .stage::before{background:radial-gradient(ellipse at 50% 40%,#e9eaec,#b9bbc1 85%)}
 #spin{position:absolute;left:0;top:10%;width:100%;height:68%;object-fit:contain;cursor:grab;touch-action:pan-y;user-select:none}
 #spin[hidden]{display:none}
+#spin{position:absolute;left:0;top:10%;width:100%;height:68%;object-fit:contain;cursor:grab;touch-action:pan-y;transition:opacity .5s;user-select:none}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
 </head>
 <body>
 <nav><a href="#">Robin Koenig</a><div><a href="#work">Work</a><a href="Robin-Koenig-CV.pdf" target="_blank">CV</a><a href="https://www.linkedin.com/in/robin-koenig-915526179/" target="_blank">LinkedIn</a><a href="https://fr.fiverr.com/robin_koenig" target="_blank">Fiverr</a><a href="mailto:robin.koenig@edu.ece.fr">Email</a></div></nav>
@@ -102,7 +102,7 @@ body.light-theme .stage::before{opacity:1}
   <button class="arrow" id="next" aria-label="Next model">›</button>
   <div class="caption">
     <div><h1 id="item-name">Robin Koenig</h1><p id="item-text">Embedded systems and hardware engineer.</p></div>
-    <div><button id="explode">Explode view</button> <button id="open-project">View project</button></div>
+    <div><button id="open-project">View project</button></div>
     <div class="dots" id="dots"></div>
   </div>
 </div></header>
@@ -150,341 +150,113 @@ body.light-theme .stage::before{opacity:1}
 <script src="js/main.js"></script>
 <button id="theme-toggle" class="fab-theme" type="button" aria-label="Toggle theme"><span id="theme-icon">☀️</span></button>
 <script type="module">
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
-import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-
-// Liste des modèles : ajoutez une ligne ici. id = projet ouvert par « View project ».
-const models = [
-  { id: 'water-rocket-fc', name: 'Flight controller', text: '40 mm circular PCB for parachute deployment.', file: 'models/flight-controller.glb', frames: 'renders/flight-controller' },
-  { id: 'acp127-crypto-hackathon', name: 'Crypto terminal', text: 'ACP 127 terminal built during a defense hackathon.', file: 'models/hackathon_cnd_compressed.glb' },
-  { id: 'acp127-crypto-hackathon', name: 'Cipher enclosure', text: 'Rugged 3D-printed case for the ACP 127 terminal.', file: 'models/Boitier chiffreur V1_compressed.glb' },
-  { id: 'boat-hull-simulation', name: 'Boat hull', text: 'Model hull studied for buoyancy and stability.', file: 'models/hydrogen_boat_compressed.glb' },
-  { id: 'tube-amp', name: 'Tube amplifier', text: 'Mono push-pull amplifier with EL34 power tubes.', file: 'models/tube_amp.glb' },
-  { id: 'rgbw-led-controller', name: 'Light box', text: 'ESP32-C3 RGBW lamp with a custom controller board.', file: 'models/light_box_compressed .glb' },
-  { id: 'turntable-horn-cabinet', name: 'Turntable cabinet', text: 'All-in-one audio cabinet with a horn tweeter.', file: 'models/Turntable cabinet V1.glb' }
+// Un dossier par projet dans renders/. id = projet ouvert par « View project ».
+const IMAGES = 72;
+const projects = [
+  { folder: 'flight-controller', id: 'water-rocket-fc', name: 'Flight controller', text: '40 mm circular PCB for parachute deployment.' },
+  { folder: 'crypto-terminal', id: 'acp127-crypto-hackathon', name: 'Crypto terminal', text: 'ACP 127 terminal built during a defense hackathon.' },
+  { folder: 'boat-hull', id: 'boat-hull-simulation', name: 'Boat hull', text: 'Model hull studied for buoyancy and stability.' },
+  { folder: 'tube-amp', id: 'tube-amp', name: 'Tube amplifier', text: 'Mono push-pull amplifier with EL34 power tubes.' },
+  { folder: 'light-box', id: 'rgbw-led-controller', name: 'Light box', text: 'ESP32-C3 RGBW lamp with a custom controller board.' },
+  { folder: 'turntable-cabinet', id: 'turntable-horn-cabinet', name: 'Turntable cabinet', text: 'All-in-one audio cabinet with a horn tweeter.' },
+  { folder: 'subwoofer', id: 'cardioid-subwoofer', name: 'Cardioid subwoofer', text: 'Compact active cardioid enclosure.' }
 ];
-// Trois modèles au hasard, jamais deux fois le même projet
-const items = models.map((m) => [Math.random() - (m.frames ? 1 : 0), m]).sort((a, b) => a[0] - b[0]).map((p) => p[1])
-  .filter((m, i, all) => all.findIndex((n) => n.id === m.id) === i).slice(0, 3);
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
-try {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, logarithmicDepthBuffer: true, powerPreference: 'high-performance' });
-  let ratio = Math.min(devicePixelRatio, 1.75);
-  renderer.setPixelRatio(ratio);
-  renderer.shadowMap.autoUpdate = false; // ombres recalculées seulement si nécessaire
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.toneMappingExposure = 1;
-  const canvas = renderer.domElement;
-  canvas.style.cssText = 'opacity:0;transition:opacity .8s ease';
-  stage.prepend(canvas);
+const url = (p, k) => `renders/${p.folder}/${String(k).padStart(2, '0')}.webp`;
+const exists = (u) => fetch(u, { method: 'HEAD' }).then((r) => r.ok).catch(() => false);
+// Un dossier n'est retenu que si toutes ses images sont présentes
+const complete = async (p) => (await exists(url(p, IMAGES - 1))) &&
+  (await Promise.all(Array.from({ length: IMAGES - 1 }, (_, k) => exists(url(p, k))))).every(Boolean);
 
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32, 1, .5, 40);
-  camera.position.set(3.8, 3, 5.6);
-  const W = 512, H = 256, px = new Float32Array(W * H * 4);
-  const boxes = [[.18, .72, .09, .12, 7], [.62, .66, .03, .22, 4], [.85, .88, .12, .06, 3]]; // u, v, largeur, hauteur, puissance
-  const soft = (d, size) => THREE.MathUtils.smoothstep(size - Math.abs(d), -.02, .02);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const u = x / W, v = y / H;
-    let l = .04 + .4 * v * v;
-    for (const [bu, bv, w, h, p] of boxes) l += p * soft(u - bu, w) * soft(v - bv, h);
-    px.set([l, l, l, 1], (y * W + x) * 4);
+const canvas = document.createElement('canvas');
+canvas.id = 'spin';
+canvas.setAttribute('role', 'img');
+stage.prepend(canvas);
+const ctx = canvas.getContext('2d');
+
+const items = [];
+let index = 0, frames = [], frame = 0, ready = false, grab = null, idleAt = 0, last = 0;
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function draw(k) {
+  const img = frames[k];
+  if (!img?.naturalWidth) return;
+  if (canvas.width !== img.naturalWidth || canvas.height !== img.naturalHeight) {
+    canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
   }
-  const studio = new THREE.DataTexture(px, W, H, THREE.RGBAFormat, THREE.FloatType);
-  Object.assign(studio, { mapping: THREE.EquirectangularReflectionMapping, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, needsUpdate: true });
-  scene.environment = studio;
-  // HDRI chargé en parallèle du premier modèle, pour éviter un changement brusque
-  const hdri = new RGBELoader().loadAsync('hdri/studio.hdr').then((hdr) => {
-    hdr.mapping = THREE.EquirectangularReflectionMapping;
-    scene.environment = hdr; scene.environmentIntensity = 1;
-    key.intensity = .8; rim.intensity = 0;
-  }).catch((e) => console.warn('HDRI non chargé : hdri/studio.hdr', e));
-  const envReady = Promise.race([hdri, new Promise((r) => setTimeout(r, 4000))]);
-
-  scene.environmentIntensity = .9;
-  const key = new THREE.DirectionalLight(0xfff6ec, 1.8);
-  key.position.set(3, 6, 3); key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 6;
-  Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 });
-  const rim = new THREE.DirectionalLight(0xffffff, .7); rim.position.set(-4, 2, -3);
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(6, 64).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: .3 }));
-  scene.add(key, rim, floor);
-
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const controls = new OrbitControls(camera, canvas);
-  Object.assign(controls, { enableDamping: true, enableZoom: false, enablePan: false, autoRotate: !still, autoRotateSpeed: 1 });
-
-  const aim = new THREE.Vector2();
-  let current, index = 0, exploded = false, start = null;
-  stage.addEventListener('pointermove', (e) => {
-    const r = stage.getBoundingClientRect();
-    aim.set((e.clientX - r.left) / r.width - .5, (e.clientY - r.top) / r.height - .5);
-  });
-  stage.addEventListener('pointerdown', (e) => {
-    controls.enableRotate = e.pointerType !== 'touch';
-    start = e.pointerType === 'touch' && !e.target.closest('button, #spin') ? [e.clientX, e.clientY] : null;
-  }, true);
-  stage.addEventListener('pointerup', (e) => {
-    if (!start) return;
-    const dx = e.clientX - start[0], dy = e.clientY - start[1];
-    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) show(index + (dx < 0 ? 1 : -1));
-    start = null;
-  });
-  addEventListener('keydown', (e) => {
-    if (document.body.classList.contains('modal-open') || scrollY > stage.offsetHeight / 2) return;
-    if (e.key === 'ArrowLeft') show(index - 1);
-    if (e.key === 'ArrowRight') show(index + 1);
-  });
-
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setDRACOLoader(new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/'));
-  const anisotropy = renderer.capabilities.getMaxAnisotropy();
-
-  // Fusionne les pièces de même matériau : beaucoup moins d'appels au GPU
-  function merge(model) {
-    const groups = new Map();
-    try {
-      model.traverse((o) => {
-        if (!o.isMesh) return;
-        const src = o.geometry, m = o.material;
-        if (Array.isArray(m) || o.isSkinnedMesh || o.isInstancedMesh || o.matrixWorld.determinant() < 0) throw new Error('non fusionnable');
-        const g = src.index ? src.toNonIndexed() : src.clone();
-        const keep = ['position', 'normal', ...(m.map || m.normalMap || m.roughnessMap || m.metalnessMap || m.emissiveMap || m.aoMap ? ['uv', 'uv1'] : []), ...(m.vertexColors ? ['color'] : [])];
-        Object.keys(g.attributes).forEach((n) => { if (!keep.includes(n)) g.deleteAttribute(n); });
-        g.morphAttributes = {};
-        // Les attributs compressés sont reconvertis en décimaux avant transformation
-        for (const [n, at] of Object.entries(g.attributes)) {
-          const arr = new Float32Array(at.count * at.itemSize);
-          for (let i = 0; i < at.count; i++) for (let j = 0; j < at.itemSize; j++) arr[i * at.itemSize + j] = at.getComponent(i, j);
-          g.setAttribute(n, new THREE.BufferAttribute(arr, at.itemSize));
-        }
-        g.applyMatrix4(o.matrixWorld);
-        const k = m.uuid + Object.keys(g.attributes).sort().join();
-        if (!groups.has(k)) groups.set(k, { m, list: [] });
-        groups.get(k).list.push(g);
-      });
-      const out = new THREE.Group();
-      for (const { m, list } of groups.values()) {
-        const g = mergeGeometries(list);
-        if (!g) return null;
-        const mesh = new THREE.Mesh(g, m); mesh.castShadow = true; out.add(mesh);
-      }
-      return out;
-    } catch (e) { return null; }
-  }
-
-  // Nettoie les matériaux, recentre, met à l'échelle, prépare la vue éclatée
-  function fit(model) {
-    model.traverse((o) => {
-      if (!o.isMesh) return;
-      o.castShadow = true; // pas d'auto-ombrage : source de moirage sur les couches fines
-      [o.material].flat().forEach((m) => {
-        if (m.transparent && m.opacity > .6) { m.transparent = false; m.opacity = 1; m.depthWrite = true; }
-        if (m.map) m.map.anisotropy = anisotropy;
-      });
-    });
-    const b = new THREE.Box3().setFromObject(model), c = b.getCenter(new THREE.Vector3()), size = b.getSize(new THREE.Vector3());
-    const scale = 3.4 / size.length();
-    let parts = model; while (parts.children.length === 1) parts = parts.children[0];
-    model.updateMatrixWorld(true);
-    const boxes = parts.children.map((o) => new THREE.Box3().setFromObject(o));
-    // Carte électronique : la plus grande pièce est une plaque fine
-    const area = (e) => Math.max(e.x * e.y, e.x * e.z, e.y * e.z);
-    let board = null, best = 0;
-    boxes.forEach((bx) => { if (bx.isEmpty()) return; const e = bx.getSize(new THREE.Vector3()); if (area(e) > best) { best = area(e); board = bx; } });
-    const t = board && board.getSize(new THREE.Vector3());
-    const axis = t && ['x', 'y', 'z'].reduce((m, k) => (t[k] < t[m] ? k : m), 'x');
-    const pcb = t && t[axis] < size.length() * .06;
-    let movable = 0;
-    parts.children.forEach((o, i) => {
-      const bx = boxes[i], d = new THREE.Vector3();
-      if (!bx.isEmpty()) {
-        if (pcb) {
-          // Seuls les composants qui dépassent nettement de la carte se soulèvent ; pads et textes restent
-          const up = bx.max[axis] - board.max[axis], down = board.min[axis] - bx.min[axis];
-          if (Math.max(up, down) > t[axis] * .35) d[axis] = (up >= down ? 1 : -1) * size.length() * .18;
-        } else d.copy(bx.getCenter(new THREE.Vector3())).sub(c).multiplyScalar(.7);
-      }
-      if (d.length() > 0) movable++;
-      o.userData.home = o.position.clone();
-      o.userData.away = parts.worldToLocal(o.getWorldPosition(new THREE.Vector3()).add(d));
-    });
-    const merged = merge(model);
-    const wrap = new THREE.Group(); wrap.add(model);
-    if (merged) { merged.position.copy(c).negate(); wrap.add(merged); model.visible = false; }
-    model.position.sub(c); wrap.scale.setScalar(scale);
-    wrap.add(contactShadow(model, size, c, scale));
-    wrap.userData = { movable, parts, model, merged, moving: 0, bottom: -size.y * scale / 2 };
-    return wrap;
-  }
-
-  // Ombre de contact : silhouette vue de dessus, floutée, calculée une fois par modèle
-  function contactShadow(model, size, c, scale) {
-    const N = 256, w = size.x * 1.5, d = size.z * 1.5;
-    const target = new THREE.WebGLRenderTarget(N, N);
-    const cam = new THREE.OrthographicCamera(-w / 2, w / 2, d / 2, -d / 2, 0, size.y * 3);
-    cam.position.set(0, size.y * 1.5, 0); cam.up.set(0, 0, -1); cam.lookAt(0, 0, 0);
-    const temp = new THREE.Scene();
-    temp.overrideMaterial = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide });
-    const holder = new THREE.Group(); holder.add(model.clone()); holder.children[0].visible = true;
-    temp.add(holder);
-    const px = new Uint8Array(N * N * 4);
-    renderer.setRenderTarget(target); renderer.setClearColor(0x000000, 0); renderer.clear();
-    renderer.render(temp, cam);
-    renderer.readRenderTargetPixels(target, 0, 0, N, N, px);
-    renderer.setRenderTarget(null); target.dispose();
-    const sharp = document.createElement('canvas'), soft = document.createElement('canvas');
-    sharp.width = sharp.height = soft.width = soft.height = N;
-    const img = new ImageData(N, N);
-    for (let y = 0; y < N; y++) img.data.set(px.subarray((N - 1 - y) * N * 4, (N - y) * N * 4), y * N * 4);
-    sharp.getContext('2d').putImageData(img, 0, 0);
-    const g = soft.getContext('2d');
-    g.shadowColor = '#000'; g.shadowBlur = 28; g.shadowOffsetX = N * 2;
-    g.drawImage(sharp, -N * 2, 0);
-    const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(soft), transparent: true, opacity: .75, depthWrite: false, toneMapped: false }));
-    plane.scale.setScalar(scale); plane.position.y = -size.y * scale / 2 - .05;
-    return plane;
-  }
-
-  const cache = new Map();
-  const load = (item) => {
-    if (!cache.has(item)) cache.set(item, loader.loadAsync(item.file, (p) => {
-      if (items[index] === item && p.total && (!current || current.userData.item !== item)) $('item-text').textContent = `Loading 3D model… ${Math.min(99, Math.round(p.loaded / p.total * 100))} %`;
-    }).then((g) => fit(g.scene)).catch((e) => { cache.delete(item); throw e; }));
-    return cache.get(item);
-  };
-
-  let move = null; // transition en cours
-  // Tour précalculé : des images qu'on fait défiler en glissant
-  const spin = new Image();
-  spin.id = 'spin'; spin.hidden = true; spin.draggable = false; spin.alt = '';
-  stage.prepend(spin);
-  let frame = 0, frameList = [], grab = null;
-  const frameUrl = (item, k) => `${item.frames}/${String(k).padStart(2, '0')}.webp`;
-  function showFrames(item) {
-    const count = item.count || 72;
-    frameList = Array.from({ length: count }, (_, k) => { const im = new Image(); im.src = frameUrl(item, k); return im; });
-    frame = 0; grab = null;
-    spin.onerror = () => { console.warn('Images introuvables :', item.frames); delete item.frames; show(index); };
-    spin.src = frameList[0].src;
-  }
-  spin.addEventListener('pointerdown', (e) => { grab = { x: e.clientX, frame }; spin.setPointerCapture(e.pointerId); });
-  spin.addEventListener('pointermove', (e) => {
-    if (!grab) return;
-    const n = frameList.length, step = spin.clientWidth / n / 1.5;
-    const k = ((grab.frame + Math.round((e.clientX - grab.x) / step)) % n + n) % n;
-    if (k !== frame && frameList[k].complete && frameList[k].naturalWidth) { frame = k; spin.src = frameList[k].src; }
-  });
-  for (const type of ['pointerup', 'pointercancel']) spin.addEventListener(type, () => { grab = null; });
-
-  async function show(i) {
-    const dir = i < index ? -1 : 1;
-    const n = index = (i + items.length) % items.length;
-    const item = items[n];
-    exploded = false; $('explode').textContent = 'Explode view';
-    $('item-name').textContent = item.name;
-    $('item-text').textContent = 'Loading 3D model…';
-    [...$('dots').children].forEach((d, k) => d.setAttribute('aria-current', k === n));
-    spin.hidden = !item.frames;
-    canvas.style.visibility = item.frames ? 'hidden' : 'visible';
-    if (item.frames) {
-      $('item-text').textContent = item.text;
-      $('explode').hidden = true;
-      showFrames(item);
-      return;
-    }
-    try {
-      const [model] = await Promise.all([load(item), envReady]);
-      if (index !== n) return;
-      $('item-text').textContent = item.text;
-      if (move?.from) scene.remove(move.from);
-      move = null;
-      if (model === current) return;
-      const u = model.userData;
-      u.item = item; u.moving = 0;
-      u.parts.children.forEach((o) => o.position.copy(o.userData.home));
-      if (u.merged) { u.merged.visible = true; u.model.visible = false; }
-      $('explode').hidden = u.movable < 2;
-      model.position.set(0, 0, 0); model.rotation.set(0, 0, 0);
-      if (current && !still) move = { from: current, to: model, dir, start: performance.now() };
-      else if (current) scene.remove(current);
-      current = model; scene.add(current);
-      if (move) current.position.x = dir * 9;
-      floor.position.y = u.bottom - .06;
-      renderer.shadowMap.needsUpdate = true;
-      canvas.style.opacity = 1;
-    } catch (e) {
-      console.error(e);
-      if (index === n) $('item-text').textContent = 'This 3D model could not be loaded.';
-    }
-  }
-
-  items.forEach((item, i) => {
-    const b = document.createElement('button');
-    b.textContent = item.name; b.onclick = () => show(i);
-    $('dots').append(b);
-  });
-  $('prev').onclick = () => show(index - 1);
-  $('next').onclick = () => show(index + 1);
-  $('explode').onclick = () => { if (!current) return; exploded = !exploded; current.userData.moving = 90; $('explode').textContent = exploded ? 'Assemble' : 'Explode view'; };
-  $('open-project').onclick = () => document.querySelector(`.card-img-wrapper[data-id="${items[index].id}"]`)?.click();
-
-  new ResizeObserver(() => {
-    const { clientWidth: w, clientHeight: h } = stage;
-    renderer.setSize(w, h); camera.aspect = w / h;
-    camera.fov = w < h ? 50 : 32; camera.updateProjectionMatrix();
-  }).observe(stage);
-
-  show(0).then(() => items.slice(1).forEach((m) => (m.frames ? Promise.resolve() : load(m)).catch(() => {})));
-  let visible = true, last = 0, slow = 0, frames = 0;
-  new IntersectionObserver((e) => { visible = e[0].isIntersecting; }).observe(stage);
-  renderer.setAnimationLoop((time) => {
-    const dt = time - last; last = time;
-    if (!visible || !spin.hidden) return; // rien à dessiner quand le carrousel est hors écran
-    // Baisse la résolution si l'appareil peine
-    if (dt < 250) { slow += dt; frames++; }
-    if (frames === 60) {
-      if (slow / 60 > 26 && ratio > 1) { ratio = Math.max(1, ratio - .25); renderer.setPixelRatio(ratio); renderer.setSize(stage.clientWidth, stage.clientHeight); }
-      slow = frames = 0;
-    }
-    const x = aim.x * 8, z = 3 + aim.y * 5;
-    if (Math.abs(x - key.position.x) + Math.abs(z - key.position.z) > .05) {
-      key.position.x += (x - key.position.x) * .08;
-      key.position.z += (z - key.position.z) * .08;
-      renderer.shadowMap.needsUpdate = true;
-    }
-    if (move) {
-      const p = Math.min(1, (performance.now() - move.start) / 900);
-      const k = p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
-      move.from.position.x = -move.dir * 9 * k; move.from.rotation.y = -move.dir * 1.2 * k;
-      move.to.position.x = move.dir * 9 * (1 - k); move.to.rotation.y = move.dir * 1.2 * (1 - k);
-      renderer.shadowMap.needsUpdate = true;
-      if (p === 1) { scene.remove(move.from); move = null; }
-    }
-    const u = current?.userData;
-    if (u && (exploded || u.moving > 0)) {
-      if (u.merged) { u.merged.visible = false; u.model.visible = true; }
-      if (u.moving > 0) {
-        u.moving--;
-        u.parts.children.forEach((o) => o.position.lerp(exploded ? o.userData.away : o.userData.home, still || u.moving === 0 ? 1 : .08));
-        renderer.shadowMap.needsUpdate = true;
-      }
-      if (!exploded && u.moving === 0 && u.merged) { u.merged.visible = true; u.model.visible = false; }
-    }
-    floor.material.opacity = document.body.classList.contains('light-theme') ? .28 : .5;
-    controls.update(); renderer.render(scene, camera);
-  });
-} catch (e) {
-  console.error(e); $('showcase').hidden = true;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0);
+  frame = k;
 }
+
+function show(i) {
+  if (!items.length) return;
+  const n = index = (i + items.length) % items.length, p = items[n];
+  ready = false; grab = null; frame = 0;
+  canvas.style.opacity = 0;
+  canvas.setAttribute('aria-label', p.name);
+  $('item-name').textContent = p.name;
+  $('item-text').textContent = p.text;
+  [...$('dots').children].forEach((d, k) => d.setAttribute('aria-current', k === n));
+  let loaded = 0;
+  const set = frames = Array.from({ length: IMAGES }, (_, k) => {
+    const img = new Image();
+    img.onload = () => {
+      if (set !== frames) return;
+      if (k === 0) { draw(0); canvas.style.opacity = 1; }
+      if (++loaded === IMAGES) ready = true;
+    };
+    img.src = url(p, k);
+    return img;
+  });
+}
+
+canvas.addEventListener('pointerdown', (e) => { grab = { x: e.clientX, frame }; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', (e) => {
+  if (!grab) return;
+  const step = canvas.clientWidth / IMAGES / 1.5;
+  draw(((grab.frame + Math.round((e.clientX - grab.x) / step)) % IMAGES + IMAGES) % IMAGES);
+});
+for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type, () => {
+  if (grab) idleAt = performance.now() + 2000; // la rotation reprend 2 s après
+  grab = null;
+});
+
+// Rotation automatique : un tour en 9 secondes environ
+function tick(time) {
+  requestAnimationFrame(tick);
+  if (!ready || still || grab || time < idleAt || time - last < 125 || document.body.classList.contains('modal-open')) return;
+  last = time;
+  draw((frame + 1) % IMAGES);
+}
+requestAnimationFrame(tick);
+
+$('prev').onclick = () => show(index - 1);
+$('next').onclick = () => show(index + 1);
+$('open-project').onclick = () => document.querySelector(`.card-img-wrapper[data-id="${items[index]?.id}"]`)?.click();
+addEventListener('keydown', (e) => {
+  if (document.body.classList.contains('modal-open') || scrollY > stage.offsetHeight / 2) return;
+  if (e.key === 'ArrowLeft') show(index - 1);
+  if (e.key === 'ArrowRight') show(index + 1);
+});
+
+(async () => {
+  for (const p of projects.map((p) => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map((x) => x[1])) {
+    if (!(await complete(p))) continue;
+    const n = items.push(p) - 1;
+    const b = document.createElement('button');
+    b.textContent = p.name; b.onclick = () => show(n);
+    $('dots').append(b);
+    if (n === 0) show(0);
+    if (items.length === 3) break;
+  }
+  const several = items.length > 1;
+  $('prev').hidden = $('next').hidden = !several;
+  $('open-project').hidden = !items.length;
+  if (!items.length) console.warn(`Aucun dossier de renders/ ne contient les ${IMAGES} images.`);
+})();
 </script>
 </body>
 </html>

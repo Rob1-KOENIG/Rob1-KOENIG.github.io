@@ -206,19 +206,42 @@ let loadToken = 0;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const mod = (x, n) => ((x % n) + n) % n;
+const BLEND_FRAMES = true;
+const scratch = document.createElement('canvas');
+const sctx = scratch.getContext('2d');
 
 function draw(k) {
   const n = frames.length;
   if (!n) return;
-  const idx = mod(Math.round(k), n);
-  const img = frames[idx];
+  const wrapped = mod(k, n);
+  const a = Math.floor(wrapped);
+  const t = wrapped - a;
+  const img = frames[a];
+  const next = frames[(a + 1) % n];
   if (!img?.naturalWidth) return;
-  if (canvas.width !== img.naturalWidth || canvas.height !== img.naturalHeight) {
-    canvas.width = img.naturalWidth;
-    canvas.height = img.naturalHeight;
+
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = scratch.width = w;
+    canvas.height = scratch.height = h;
   }
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(img, 0, 0);
+
+  sctx.clearRect(0, 0, w, h);
+  sctx.globalCompositeOperation = 'source-over';
+  sctx.globalAlpha = 1;
+  sctx.drawImage(img, 0, 0);
+
+  if (BLEND_FRAMES && t > 0.02 && next?.naturalWidth) {
+    // Fondu court uniquement au milieu de l'intervalle pour limiter le flou
+    const fade = Math.min(1, t * 1.35);
+    sctx.globalAlpha = fade;
+    sctx.drawImage(next, 0, 0);
+    sctx.globalAlpha = 1;
+  }
+
+  ctx.clearRect(0, 0, w, h);
+  ctx.drawImage(scratch, 0, 0);
   frame = k;
 }
 

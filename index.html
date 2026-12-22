@@ -159,7 +159,7 @@ const AUTO_RAMP_MS = 900;      // durée de montée progressive de l'auto-spin
 const projects = [
   { folder: 'flight-controller', id: 'water-rocket-fc', name: 'Flight controller', text: '40 mm circular PCB for parachute deployment.' },
   { folder: 'crypto-terminal', id: 'acp127-crypto-hackathon', name: 'Crypto terminal', text: 'ACP 127 terminal built during a defense hackathon.' },
-  { folder: 'hydrogen_boat', id: 'boat-hull-simulation', name: 'Boat hull', text: 'Model hull studied for buoyancy and stability.' },
+  { folder: 'hydrogen_boat', id: 'boat-hull-simulation', name: 'Hydrogen Boat power circuit', text: 'Circuit to power an RC boat using hydrogen.' },
   { folder: 'tube-amp', id: 'tube-amp', name: 'Tube amplifier', text: 'Mono push-pull amplifier with EL34 power tubes.' },
   { folder: 'light-box', id: 'rgbw-led-controller', name: 'Light box', text: 'ESP32-C3 RGBW lamp with a custom controller board.' },
   { folder: 'turntable-cabinet', id: 'turntable-horn-cabinet', name: 'Turntable cabinet', text: 'All-in-one audio cabinet with a horn tweeter.' },
@@ -206,42 +206,31 @@ let loadToken = 0;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const mod = (x, n) => ((x % n) + n) % n;
-const BLEND_FRAMES = true;
-const scratch = document.createElement('canvas');
-const sctx = scratch.getContext('2d');
+
+
+const BLEND_FRAMES = false; // recommandé à 360 images pour éliminer le ghosting
+const DRAG_LAMBDA = 18;     // réactivité pendant le drag
+const INERTIA_LAMBDA = 9;  // douceur du suivi d'inertie
+
+const smoothFactor = (lambda, dtMs) => 1 - Math.exp(-lambda * (dtMs / 1000));
 
 function draw(k) {
   const n = frames.length;
   if (!n) return;
   const wrapped = mod(k, n);
-  const a = Math.floor(wrapped);
-  const t = wrapped - a;
-  const img = frames[a];
-  const next = frames[(a + 1) % n];
+  const idx = Math.round(wrapped) % n;
+  const img = frames[idx];
   if (!img?.naturalWidth) return;
 
-  const w = img.naturalWidth;
-  const h = img.naturalHeight;
-  if (canvas.width !== w || canvas.height !== h) {
-    canvas.width = scratch.width = w;
-    canvas.height = scratch.height = h;
+  if (canvas.width !== img.naturalWidth || canvas.height !== img.naturalHeight) {
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
   }
 
-  sctx.clearRect(0, 0, w, h);
-  sctx.globalCompositeOperation = 'source-over';
-  sctx.globalAlpha = 1;
-  sctx.drawImage(img, 0, 0);
-
-  if (BLEND_FRAMES && t > 0.02 && next?.naturalWidth) {
-    // Fondu court uniquement au milieu de l'intervalle pour limiter le flou
-    const fade = Math.min(1, t * 1.35);
-    sctx.globalAlpha = fade;
-    sctx.drawImage(next, 0, 0);
-    sctx.globalAlpha = 1;
-  }
-
-  ctx.clearRect(0, 0, w, h);
-  ctx.drawImage(scratch, 0, 0);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0);
   frame = k;
 }
 
@@ -328,16 +317,16 @@ function tick(time) {
 
   if (grab) {
     // Suivi amorti pendant le drag (évite les crans brusques)
-    frame += (targetFrame - frame) * 0.32;
+    frame += (targetFrame - frame) * smoothFactor(DRAG_LAMBDA, dtMs);
     draw(frame);
     return;
   }
 
   // Inertie après relâchement
   if (Math.abs(vel) > 0.005) {
-    targetFrame += vel;
+    targetFrame += vel * (dtMs / 16.67); vel *= Math.exp(-3.2 * (dtMs / 1000)); 
+    frame += (targetFrame - frame) * smoothFactor(INERTIA_LAMBDA, dtMs);
     vel *= Math.pow(INERTIA_DAMPING, dtMs / 16.67);
-    frame += (targetFrame - frame) * 0.25;
     draw(frame);
     return;
   }

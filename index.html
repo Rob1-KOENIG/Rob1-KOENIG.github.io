@@ -108,7 +108,7 @@ html.loading{overflow:hidden}
   // Script à part : le rideau se lève même si le reste échoue
   document.documentElement.classList.add('loading');
   window.liftCurtain = () => { document.getElementById('curtain').classList.add('up'); document.documentElement.classList.remove('loading'); };
-  setTimeout(window.liftCurtain, 5000);
+  setTimeout(window.liftCurtain, 3000);
 </script>
 <nav><a href="#">Robin Koenig</a><div><a href="#work">Work</a><a href="Robin-Koenig-CV.pdf" target="_blank">CV</a><a href="https://www.linkedin.com/in/robin-koenig-915526179/" target="_blank">LinkedIn</a><a href="https://fr.fiverr.com/robin_koenig" target="_blank">Fiverr</a><a href="mailto:robin.koenig@edu.ece.fr">Email</a></div></nav>
 <header class="stage" id="showcase"><div id="stage" style="position:absolute;inset:0">
@@ -171,7 +171,7 @@ const projects = [
   { folder: 'hydrogen_boat', id: 'boat-hull-simulation', name: 'Boat hull', text: 'Model hull studied for buoyancy and stability.' },
   { folder: 'tube-amp', id: 'tube-amp', name: 'Tube amplifier', text: 'Mono push-pull amplifier with EL34 power tubes.' },
   { folder: 'light-box', id: 'rgbw-led-controller', name: 'Light box', text: 'ESP32-C3 RGBW lamp with a custom controller board.' },
-  { folder: 'turntable-cabinet', id: 'turntable-horn-cabinet', name: 'Turntable cabinet', text: 'All-in-one audio cabinet with a horn tweeter.' },
+  { folder: 'Assemblage-PFE-V2.0', id: 'boat-hull-simulation', name: 'Hydrogen boat demo', text: 'A demonstration of an hydrogen power source for an RC boat.' },
   { folder: 'subwoofer', id: 'cardioid-subwoofer', name: 'Cardioid subwoofer', text: 'Compact active cardioid enclosure.' }
 ];
 const $ = (id) => document.getElementById(id);

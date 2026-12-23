@@ -1,26 +1,40 @@
-# Tour 360° d'un modèle .glb en images WebP à fond transparent (Blender 5.3)
+# ----------------------
+# Tour 360° d'un modèle (.obj ou .glb) en images WebP à fond transparent (Blender 5.3)
 # ATTENTION : le script vide la scène ouverte. Lancez-le dans un nouveau fichier.
 import bpy, math, os
 from mathutils import Vector
 
 # ----- À MODIFIER -----
-SITE = r"C:\chemin\vers\site"
-NOM = "flight-controller"   # nom du dossier dans renders
-MODELE = os.path.join(SITE, "models", NOM + ".glb")
+SITE = r"C:\Users\DB9ga\SynologyDrive\SynologyDrive\ECE\Github-portefolio\Rob1-KOENIG.github.io"
+NOM = "Subwoofer18and14-V1.0"   # nom du dossier dans renders
+CANDIDATS_MODELE = [
+    os.path.join(SITE, "models", NOM + ".obj"),
+    os.path.join(SITE, "models", NOM + ".glb"),
+]
 SORTIE = os.path.join(SITE, "renders", NOM)
-APERCU = False       # True : une seule image pour régler ; False : le tour complet
-IMAGES = 180
-LARGEUR, HAUTEUR = 1200, 750
-SAMPLES = 32
-ELEVATION = 28       # angle de la caméra, en degrés
+APERCU = True       # True : une seule image pour régler ; False : le tour complet
+IMAGES = 360
+LARGEUR, HAUTEUR = 1400, 900
+SAMPLES = 25
+ELEVATION = 34       # angle de la caméra, en degrés
 # ----------------------
 
-if not os.path.isfile(MODELE):
-    raise FileNotFoundError("Modèle introuvable : " + MODELE)
+MODELE = next((p for p in CANDIDATS_MODELE if os.path.isfile(p)), None)
+if not MODELE:
+    raise FileNotFoundError("Aucun modèle trouvé parmi : " + ", ".join(CANDIDATS_MODELE))
 
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o, do_unlink=True)
-bpy.ops.import_scene.gltf(filepath=MODELE)
+
+ext = os.path.splitext(MODELE)[1].lower()
+if ext == ".obj":
+    # Importeur OBJ natif (Blender 4/5+) ; gère le .mtl s'il est à côté
+    bpy.ops.wm.obj_import(filepath=MODELE, forward_axis='NEGATIVE_Z', up_axis='Y')
+elif ext in {".glb", ".gltf"}:
+    bpy.ops.import_scene.gltf(filepath=MODELE)
+else:
+    raise ValueError("Format non supporté : " + ext)
+
 for o in list(bpy.context.scene.objects):
     if o.type in {'CAMERA', 'LIGHT'}:
         bpy.data.objects.remove(o, do_unlink=True)
@@ -29,10 +43,15 @@ scene = bpy.context.scene
 bpy.context.view_layer.update()
 
 # Centrage et mise à l'échelle (rayon = 1)
-pts = [o.matrix_world @ Vector(c) for o in scene.objects if o.type == 'MESH' for c in o.bound_box]
+meshes = [o for o in scene.objects if o.type == 'MESH']
+if not meshes:
+    raise RuntimeError("Aucun objet MESH importé depuis : " + MODELE)
+
+pts = [o.matrix_world @ Vector(c) for o in meshes for c in o.bound_box]
 mini = Vector([min(p[i] for p in pts) for i in range(3)])
 maxi = Vector([max(p[i] for p in pts) for i in range(3)])
-centre, echelle = (mini + maxi) / 2, 2 / (maxi - mini).length
+diag = (maxi - mini).length
+centre, echelle = (mini + maxi) / 2, (2 / diag if diag > 0 else 1.0)
 
 tops = [o for o in scene.objects if o.parent is None]
 racine = bpy.data.objects.new("Tour", None)
@@ -80,7 +99,29 @@ if fond:
 
 # Sol invisible qui ne garde que l'ombre
 bpy.ops.mesh.primitive_plane_add(size=30, location=(0, 0, sol_z - 0.002))
-bpy.context.object.is_shadow_catcher = True
+bpy.context.active_object.is_shadow_catcher = True
+
+
+# 1. Recalculer / vérifier les normales si l'OBJ vient de Fusion
+for o in meshes:
+    mesh = o.data
+    # Corrige les matériaux .mtl quasi noirs ou mal mappés
+    for mat in mesh.materials:
+        if not mat or not mat.use_nodes:
+            continue
+        nt = mat.node_tree
+        bsdf = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+        if bsdf:
+            bc = bsdf.inputs["Base Color"].default_value
+            if sum(bc[:3]) < 0.05:
+                bsdf.inputs["Base Color"].default_value = (0.75, 0.75, 0.78, 1.0)
+            if "Metallic" in bsdf.inputs and bsdf.inputs["Metallic"].default_value > 0.9:
+                # Évite l'effet "miroir noir" si le .mtl a mis metallic=1 sans environnement
+                bsdf.inputs["Metallic"].default_value = 0.2
+            if "Roughness" in bsdf.inputs and bsdf.inputs["Roughness"].default_value < 0.05:
+                bsdf.inputs["Roughness"].default_value = 0.35
+
+
 
 # Rendu
 scene.render.engine = 'CYCLES'

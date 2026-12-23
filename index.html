@@ -174,6 +174,9 @@ const projects = [
   { folder: 'Assemblage-PFE-V2.0', id: 'boat-hull-simulation', name: 'Hydrogen boat demo', text: 'A demonstration of an hydrogen power source for an RC boat.' },
   { folder: 'subwoofer', id: 'cardioid-subwoofer', name: 'Cardioid subwoofer', text: 'Compact active cardioid enclosure.' }
 ];
+// Dossier affiché en premier (laisser '' pour un ordre au hasard)
+const FIRST = 'hydrogen_boat';
+
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
 const mod = (x, n) => ((x % n) + n) % n;
@@ -198,14 +201,22 @@ gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
 for (const [k, val] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, val);
 
 const items = [];
-let index = 0, video = null, grab = null, idleAt = 0, last = 0, speed = 0, pos = 0, manual = false;
+let index = 0, video = null, grab = null, idleAt = 0, last = 0, speed = 0, pos = 0, manual = false, retryAt = 0;
 
 // Chaque vidéo est créée une seule fois puis gardée en mémoire
 function makeVideo(p) {
   const v = document.createElement('video');
   Object.assign(v, { muted: true, loop: true, playsInline: true, preload: 'auto' });
-  // Chargée entière en mémoire : le retour en arrière fonctionne sur tous les serveurs
-  fetch(`videos/${p.folder}.mp4`).then((r) => r.blob()).then((b) => { v.src = URL.createObjectURL(b); });
+  v.setAttribute('muted', '');
+  v.setAttribute('playsinline', '');
+  // Présente dans la page mais invisible : certains mobiles l'exigent
+  v.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
+  document.body.append(v);
+  fetch(`videos/${p.folder}.mp4`).then((r) => r.blob()).then((b) => {
+    v.src = URL.createObjectURL(new Blob([b], { type: 'video/mp4' }));
+    // Les mobiles ne décodent les images qu'après un play()
+    return v.play().then(() => { if (v !== video || still) v.pause(); });
+  }).catch((e) => console.warn(p.folder, e));
   return v;
 }
 function show(i) {
@@ -244,18 +255,26 @@ for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type,
   grab = null; idleAt = performance.now() + 1200;
 });
 
+// Mode économie d'énergie : la lecture n'est autorisée qu'après un toucher
+addEventListener('touchend', () => { if (video?.paused && !manual && !still) video.play().catch(() => {}); });
+
 function tick(time) {
   requestAnimationFrame(tick);
   const dt = Math.min(time - last, 50) / 1000; last = time;
-  if (!video || video.readyState < 2) return;
+  if (!video) return;
+  if (!manual && !still && video.paused && video.src && time > retryAt) {
+    retryAt = time + 500;
+    video.playbackRate = .2;
+    video.play().catch(() => {});
+  }
+  if (video.readyState < 2) return;
   if (manual) { // glissement puis élan : on se déplace dans la vidéo
     if (!grab) { pos += speed * dt; speed *= Math.exp(-2.5 * dt); }
     const t = mod(pos, 1) * video.duration;
     if (!video.seeking && Math.abs(video.currentTime - t) > .02) video.currentTime = t;
     if (!grab && Math.abs(speed) < .03 && time > idleAt) { manual = false; video.playbackRate = .2; }
   } else if (!still) { // lecture native, qui accélère en douceur
-    if (video.paused) { video.playbackRate = .2; video.play().catch(() => {}); }
-    else if (video.playbackRate < 1) video.playbackRate = Math.min(1, Math.round((video.playbackRate + .05) * 20) / 20);
+    if (video.playbackRate < 1) video.playbackRate = Math.min(1, Math.round((video.playbackRate + .05) * 20) / 20);
   }
   const w = video.videoWidth, h = video.videoHeight / 2;
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
@@ -277,7 +296,7 @@ addEventListener('keydown', (e) => {
 (async () => {
   try {
     const found = await Promise.all(projects.map((p) => fetch(`videos/${p.folder}.mp4`, { method: 'HEAD' }).then((r) => r.ok && p).catch(() => false)));
-    items.push(...found.filter(Boolean).map((p) => [Math.random(), p]).sort((a, b) => a[0] - b[0]).map((x) => x[1]).slice(0, 3));
+    items.push(...found.filter(Boolean).map((p) => [p.folder === FIRST ? -1 : Math.random(), p]).sort((a, b) => a[0] - b[0]).map((x) => x[1]).slice(0, 3));
     items.forEach((p, n) => {
       const b = document.createElement('button');
       b.textContent = p.name; b.onclick = () => show(n);

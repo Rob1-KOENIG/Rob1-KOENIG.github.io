@@ -353,10 +353,11 @@ document.addEventListener('DOMContentLoaded', () => {
         <h3>PCB & Fabrication</h3>
         <p>The build splits across two PCBs — one handling tube heater and bias power, the other carrying the resistors, capacitors, and connectors that wire the tubes together — both routed as 2-layer boards with wide traces and strong isolation given the high voltages involved. Every component was hand-soldered. The project is currently in its verification phase, ahead of building a protective enclosure.</p>
       `,
-      image: "images/tube-amp.jpg",
+      image: "images/tube-amp/1.png",
       gallery: [
-        "images/tube-amp.jpg",
-        "images/placeholder-13.jpg"
+        "images/tube-amp/1.png",
+        "images/tube-amp/2.png",
+        "images/tube-amp/3.png"
       ],
       tags: ["KiCad", "High Voltage", "Analog", "Audio"]
     },
@@ -684,9 +685,10 @@ document.addEventListener('DOMContentLoaded', () => {
         <h3>Deliverables & Skills</h3>
         <p>3D CAD models (STEP), Python optimization code, JSON DSP preset, VituixCAD FRD files and an English user/DSP manual. Tools: Python (NumPy, SciPy, Matplotlib), DSP, VituixCAD, SolidWorks / Fusion 360.</p>
       `,
-      image: "images/Cardioid_sub/1.png",
+      image: "images/Cardioid_sub/1.PNG",
       gallery: [
-        "images/Cardioid_sub/1.png"
+        "images/Cardioid_sub/1.PNG",
+        "images/Cardioid_sub/2.png"
       ],
       tags: ["Python", "DSP", "Acoustics", "VituixCAD", "3D CAD"]
     },
@@ -707,12 +709,12 @@ document.addEventListener('DOMContentLoaded', () => {
         <h3>Deliverables</h3>
         <p>Schematic, routed PCB, Gerber / BOM / CPL files for JLCPCB, and a user and programming guide (pinout, buttons, Arduino setup, bootloader mode, NeoPixel test code).</p>
       `,
-      image: "images/LED_controller/1.webp",
+      image: "images/LED_controller/2.webp",
       gallery: [
-        "images/LED_controller/1.wepb",
-        "images/LED_controller/2.wepb",
-        "images/LED_controller/3.wepb",
-        "images/LED_controller/4.wepb"
+        "images/LED_controller/1.webp",
+        "images/LED_controller/2.webp",
+        "images/LED_controller/3.webp",
+        "images/LED_controller/4.webp"
       ],
       tags: ["KiCad", "ESP32-C3", "Fusion 360", "PCBA", "C++"]
     }

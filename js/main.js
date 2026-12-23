@@ -557,19 +557,23 @@ document.addEventListener('DOMContentLoaded', () => {
       shortDescription: "Conducted model boat hull simulations in Floatsoft 1.44, resolving CAD-to-STL coordinate mismatches and optimizing the Center of Gravity to prevent capsizing.",
       longDescription: `
         <h3>Project Overview</h3>
-        <p>As part of my Final Year Engineering Project (PFE), I focused on the hydrodynamic stability and buoyancy simulation of a custom model boat hull using the Floatsoft 1.44 simulation environment.</p>
+        <p>As part of my Final Year Engineering Project (PFE) — a Proof of Concept (POC) for a hydrogen vessel — I focused on the hydrodynamic stability and buoyancy simulation of a custom model boat hull using the Floatsoft 1.44 simulation environment, paired with a power-management mockup.</p>
         <h3>CAD & Simulation Troubleshooting</h3>
         <p>A major challenge involved debugging critical axis orientation mismatches during the CAD-to-STL export process. I resolved length-to-beam inversions and Z-up axis errors by reconfiguring the slicer and CAD coordinate system exports to perfectly align with the simulation software's requirements.</p>
         <h3>Physics & Stability Optimization</h3>
         <p>Initial simulations resulted in the hull flipping over. To correct this, I analyzed the buoyancy physics and iteratively lowered the Center of Gravity (CoG) coordinates, achieving a perfectly stable and realistic flotation model.</p>
+        <h3>Power Management Mockup</h3>
+        <p>Alongside the hull study, the power-management mockup validates the POC's energy architecture — covering rail distribution, system safeguards, mass/integration constraints, and readiness before full-scale prototyping.</p>
       `,
       image: "images/Boat_Hull/1.jpg",
       gallery: [
         "images/Boat_Hull/1.jpg",
         "images/Boat_Hull/2.jpeg",
-        "images/Boat_Hull/3.jpeg"
+        "images/Boat_Hull/3.jpeg",
+        "images/Boat_Hull/4.jpeg",
+        "images/Boat_Hull/5.jpeg"
       ],
-      tags: ["Floatsoft", "3D CAD", "Simulation", "Hydrodynamics"]
+      tags: ["Floatsoft", "3D CAD", "Simulation", "Hydrodynamics", "Hydrogen POC", "Power Management"]
     },
     {
       id: "data-diode-pcb",
@@ -681,7 +685,9 @@ document.addEventListener('DOMContentLoaded', () => {
         <p>3D CAD models (STEP), Python optimization code, JSON DSP preset, VituixCAD FRD files and an English user/DSP manual. Tools: Python (NumPy, SciPy, Matplotlib), DSP, VituixCAD, SolidWorks / Fusion 360.</p>
       `,
       image: "images/Cardioid_sub/1.png",
-      gallery: ["images/Cardioid_sub/1.png"],
+      gallery: [
+        "images/Cardioid_sub/1.png"
+      ],
       tags: ["Python", "DSP", "Acoustics", "VituixCAD", "3D CAD"]
     },
     {
@@ -701,8 +707,13 @@ document.addEventListener('DOMContentLoaded', () => {
         <h3>Deliverables</h3>
         <p>Schematic, routed PCB, Gerber / BOM / CPL files for JLCPCB, and a user and programming guide (pinout, buttons, Arduino setup, bootloader mode, NeoPixel test code).</p>
       `,
-      image: "images/LED_controller/1.png",
-      gallery: ["images/LED_controller/1.png"],
+      image: "images/LED_controller/1.webp",
+      gallery: [
+        "images/LED_controller/1.wepb",
+        "images/LED_controller/2.wepb",
+        "images/LED_controller/3.wepb",
+        "images/LED_controller/4.wepb"
+      ],
       tags: ["KiCad", "ESP32-C3", "Fusion 360", "PCBA", "C++"]
     }
   ];

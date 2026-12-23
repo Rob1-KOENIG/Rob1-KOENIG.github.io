@@ -28,12 +28,12 @@ for dossier in sorted(pathlib.Path("renders").iterdir()):
             chemin = f.resolve().as_posix().replace("'", "'\\''")
             liste.write(f"file '{chemin}'\nduration {duree}\n")
     # (suffixe, largeur, images/s maximum, qualité : plus le crf est grand, plus le fichier est léger)
-    for suffixe, largeur, ips_max, crf in [("", 800, 30, 23), (".mobile", 480, 24, 29)]:
+    for suffixe, largeur, ips_max, crf in [("", 1400, 30, 25), (".mobile", 800, 30, 35)]:
         sortie = f"videos/{dossier.name}{suffixe}.mp4"
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", liste.name,
-                        "-filter_complex", FILTRE.replace("scale=800:-2", f"scale={largeur}:-2"),
-                        "-r", str(min(ips_max, len(images) / 12)), "-c:v", "libx264", "-profile:v", "main",
-                        "-crf", str(crf), "-g", "1" if not suffixe else "4", "-pix_fmt", "yuv420p",
+                        "-filter_complex", FILTRE.replace("scale=800:-2", f"scale='min({largeur},iw)':-2:flags=lanczos"),
+                        "-r", str(min(ips_max, len(images) / 12)), "-c:v", "libx264", "-profile:v", "high" if not suffixe else "main", "-preset", "slow",
+                        "-crf", str(crf), "-g", "6" if not suffixe else "4", "-pix_fmt", "yuv420p",
                         "-movflags", "+faststart", "-an", sortie], check=True)
         print("  ->", sortie, round(pathlib.Path(sortie).stat().st_size / 1e6, 2), "Mo")
     pathlib.Path(liste.name).unlink()

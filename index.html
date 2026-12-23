@@ -204,6 +204,9 @@ const items = [];
 let index = 0, video = null, grab = null, idleAt = 0, last = 0, speed = 0, pos = 0, manual = false, retryAt = 0;
 
 // Chaque vidéo est créée une seule fois puis gardée en mémoire
+// Téléphone : version allégée (videos/<dossier>.mobile.mp4)
+const phone = matchMedia('(max-width: 700px), (pointer: coarse) and (max-height: 500px)').matches;
+
 function makeVideo(p) {
   const v = document.createElement('video');
   Object.assign(v, { muted: true, loop: true, playsInline: true, preload: 'auto' });
@@ -212,7 +215,10 @@ function makeVideo(p) {
   // Présente dans la page mais invisible : certains mobiles l'exigent
   v.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
   document.body.append(v);
-  fetch(`videos/${p.folder}.mp4`).then((r) => r.blob()).then((b) => {
+  const full = `videos/${p.folder}.mp4`;
+  fetch(phone ? `videos/${p.folder}.mobile.mp4` : full)
+    .then((r) => (r.ok ? r : fetch(full))) // pas de version légère : version normale
+    .then((r) => r.blob()).then((b) => {
     v.src = URL.createObjectURL(new Blob([b], { type: 'video/mp4' }));
     // Les mobiles ne décodent les images qu'après un play()
     return v.play().then(() => { if (v !== video || still) v.pause(); });
@@ -310,7 +316,7 @@ addEventListener('keydown', (e) => {
     $('curtain-bar').style.transform = 'scaleX(1)';
     window.liftCurtain();
   }
-  items.slice(1).forEach((p) => { p.video ??= makeVideo(p); });
+  if (!phone) items.slice(1).forEach((p) => { p.video ??= makeVideo(p); }); // sur mobile : à la demande
 })();
 </script>
 </body>

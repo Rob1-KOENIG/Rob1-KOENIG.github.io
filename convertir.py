@@ -1,55 +1,39 @@
-# Transforme renders/<projet>/*.{webp,png} en videos/<projet>.mp4 (couleur en haut, transparence en bas)
-# À lancer à la racine du site : py convertir.py      (ffmpeg doit être installé)
-import pathlib, shutil, subprocess
+# Transforme renders/<projet>/ (PNG ou WebP transparents) en videos/<projet>.mp4
+# À lancer à la racine du site : py convertir.py             (tous les projets)
+#                            ou : py convertir.py nom-projet (un seul)
+import pathlib, re, subprocess, sys, tempfile
 
-LARGEUR = 1600                 # 1400 / 1600 pour garder la finesse des PCB ; mets None pour garder la taille native
-CRF = "25"                     # attention : 25 compresse fort ; 17-19 garde mieux les pistes/textes
-PRESET = "slow"                # meilleur ratio netteté / poids que medium
-PRIORITE_EXT = (".webp", ".png")
+OPACITE_OMBRE = 1.0   # 0 = supprime l'ombre au sol ; 0.5 = ombre à moitié
+# Les pixels semi-transparents (ombre, reflet au sol) deviennent noirs : corrects sur fond clair ET sombre
+NOIR = "clip((alpha(X,Y)-180)/60,0,1)"
+ALPHA = f"if(lt(alpha(X,Y),200),alpha(X,Y)*{OPACITE_OMBRE},alpha(X,Y))"
+FILTRE = ("scale=800:-2,format=rgba,"
+          f"geq=r='r(X,Y)*{NOIR}':g='g(X,Y)*{NOIR}':b='b(X,Y)*{NOIR}':a='{ALPHA}',"
+          "format=rgba,split[c][a];[a]alphaextract,format=yuv420p[m];[c]format=yuv420p[k];[k][m]vstack")
 
-scale_prefix = f"scale={LARGEUR}:-2:flags=lanczos," if LARGEUR else ""
-FILTRE = (
-    f"{scale_prefix}format=rgba,split[c][a];"
-    "[a]alphaextract,format=yuv420p[m];"
-    "[c]format=yuv420p[k];[k][m]vstack"
-)
+def numero(f):
+    n = re.findall(r"\d+", f.stem)
+    return int(n[-1]) if n else 0
 
-FFMPEG = shutil.which("ffmpeg") or r"C:\ffmpeg\bin\ffmpeg.exe"
 pathlib.Path("videos").mkdir(exist_ok=True)
-
-
-def trouver_sequence(dossier: pathlib.Path):
-    for ext in PRIORITE_EXT:
-        images = [f for f in dossier.glob(f"*{ext}") if f.stem.isdigit()]
-        if images:
-            images.sort(key=lambda f: int(f.stem))
-            return ext, images
-    return None, []
-
-
-renders_dir = pathlib.Path("renders")
-if not renders_dir.is_dir():
-    raise FileNotFoundError("Dossier 'renders' introuvable.")
-
-for dossier in sorted(renders_dir.iterdir()):
-    if not dossier.is_dir():
+for dossier in sorted(pathlib.Path("renders").iterdir()):
+    if len(sys.argv) > 1 and dossier.name != sys.argv[1]:
         continue
-    ext, images = trouver_sequence(dossier)
+    images = sorted((f for f in dossier.glob("*") if f.suffix.lower() in (".png", ".webp")), key=numero)
     if not images:
         continue
-
-    chiffres = len(images[0].stem)
-    start_num = int(images[0].stem)
-    sortie = f"videos/{dossier.name}.mp4"
-    print(f"{dossier.name} : {len(images)} images ({ext})")
-
-    subprocess.run([
-        FFMPEG, "-y", "-loglevel", "error",
-        "-framerate", str(len(images) / 12),
-        "-start_number", str(start_num),
-        "-i", str(dossier / f"%0{chiffres}d{ext}"),
-        "-filter_complex", FILTRE,
-        "-c:v", "libx264", "-crf", CRF, "-preset", PRESET, "-g", "1",
-        "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", sortie,
-    ], check=True)
-    print("  ->", sortie, round(pathlib.Path(sortie).stat().st_size / 1e6, 1), "Mo")
+    duree = 12 / len(images)   # un tour en 12 secondes
+    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as liste:
+        for f in images:
+            chemin = f.resolve().as_posix().replace("'", "'\\''")
+            liste.write(f"file '{chemin}'\nduration {duree}\n")
+    # (suffixe, largeur, images/s maximum, qualité : plus le crf est grand, plus le fichier est léger)
+    for suffixe, largeur, ips_max, crf in [("", 800, 30, 23), (".mobile", 480, 24, 29)]:
+        sortie = f"videos/{dossier.name}{suffixe}.mp4"
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", liste.name,
+                        "-filter_complex", FILTRE.replace("scale=800:-2", f"scale={largeur}:-2"),
+                        "-r", str(min(ips_max, len(images) / 12)), "-c:v", "libx264", "-profile:v", "main",
+                        "-crf", str(crf), "-g", "1" if not suffixe else "4", "-pix_fmt", "yuv420p",
+                        "-movflags", "+faststart", "-an", sortie], check=True)
+        print("  ->", sortie, round(pathlib.Path(sortie).stat().st_size / 1e6, 2), "Mo")
+    pathlib.Path(liste.name).unlink()

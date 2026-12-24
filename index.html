@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <link rel="icon" type="image/x-icon" href="favicon.ico?">   
   <title>Robin Koenig | Embedded Systems Engineer</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -100,6 +100,50 @@ html.loading{overflow:hidden}
 #curtain span{color:#9a9ca3}
 #curtain div{width:min(260px,60vw);height:2px;background:#ffffff22;overflow:hidden}
 #curtain i{display:block;height:100%;background:#f4f4f2;transform:scaleX(0);transform-origin:left;transition:transform .25s}
+
+/* Cartes entièrement cliquables */
+#projects-container .card,#projects-container .card:first-child{position:relative;cursor:pointer;margin-bottom:1.5rem;padding:1.25rem;gap:2rem;border:1px solid var(--card-border);border-radius:18px;background:color-mix(in srgb,var(--text) 3%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:border-color .3s,box-shadow .3s,background-color .3s,transform .2s}
+#projects-container .card:hover,#projects-container .card:focus-visible{border-color:color-mix(in srgb,var(--text) 35%,transparent);box-shadow:0 18px 50px #0003;background:color-mix(in srgb,var(--text) 5%,transparent)}
+#projects-container .card:active{transform:scale(.985)!important}
+#projects-container .card-img-wrapper{border-radius:10px}
+#projects-container .card-img{transition:transform .6s ease}
+#projects-container .card:hover .card-img{transform:scale(1.03)}
+#projects-container .card-content::after{content:"View details →";display:block;margin-top:1.25rem;font-size:.9rem;font-weight:500}
+/* Fiche projet : entrée et sortie animées, fond flouté */
+.modal-overlay{display:flex!important;opacity:0;visibility:hidden;background:#08090bb3;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);transition:opacity .35s ease,visibility 0s .35s}
+.modal-overlay.active{opacity:1;visibility:visible;transition:opacity .35s ease}
+.modal-overlay .modal-dialog,.modal-overlay.active .modal-dialog{animation:none}
+.modal-overlay .modal-dialog{opacity:0;transform:translateY(28px) scale(.97);transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s}
+.modal-overlay.active .modal-dialog{opacity:1;transform:none}
+.modal-overlay .modal-dialog{border:1px solid #ffffff1f;box-shadow:0 30px 90px #0008}
+/* Téléphone */
+@media(max-width:700px){
+main{width:100%;padding:0 12px calc(5rem + env(safe-area-inset-bottom))}
+.about{padding:3rem .5rem}
+h2{margin:3rem .5rem 1rem}
+.filters-container{flex-wrap:nowrap;overflow-x:auto;padding:0 .5rem;justify-content:flex-start}
+.filter-btn{flex:none}
+nav{padding:calc(1rem + env(safe-area-inset-top)) 1rem;gap:.5rem}
+nav>a{width:100%}
+nav div a{margin:0 1rem 0 0;font-size:.85rem}
+.stage{height:100svh;height:100dvh;min-height:520px}
+#spin{top:16%;height:52%}
+.arrow{top:40%}
+.caption{left:1.25rem;right:1.25rem;bottom:calc(5rem + env(safe-area-inset-bottom));gap:1rem}
+.dots button{font-size:0;padding:.6rem 0}
+#projects-container .card,#projects-container .card:first-child{padding:.6rem;gap:1rem;border-radius:16px;margin-bottom:1rem}
+#projects-container .card-img-wrapper{width:100%;background:var(--accent-dim)}
+#projects-container .card-img{object-fit:contain}
+#projects-container .card-content{padding:0 .5rem .6rem}
+#projects-container .card-title{font-size:1.35rem}
+.modal-overlay{padding:0;align-items:flex-end}
+.modal-overlay .modal-dialog{width:100%;max-width:none;height:100vh;height:100dvh;max-height:none;border:0;border-radius:0;transform:translateY(100%)}
+.modal-overlay .modal-container{border-radius:0}
+.modal-overlay .modal-header{padding:calc(4.5rem + env(safe-area-inset-top)) 1.25rem 0}
+.modal-overlay .modal-body{display:flex;flex-direction:column;align-items:stretch;gap:1.5rem;padding:1.5rem 1.25rem calc(3rem + env(safe-area-inset-bottom))}
+.modal-overlay .modal-close{top:calc(12px + env(safe-area-inset-top));right:12px}
+}
+@media(prefers-reduced-motion:reduce){.modal-overlay .modal-dialog,#projects-container .card{transition:none}}
 </style>
 </head>
 <body>
@@ -162,6 +206,22 @@ html.loading{overflow:hidden}
 </div>
 
 <script src="js/main.js"></script>
+<script>
+// Toute la carte ouvre la fiche, à la souris, au doigt ou au clavier
+(() => {
+  const list = document.getElementById('projects-container');
+  const open = (card) => card?.querySelector('.card-img-wrapper')?.click();
+  list.addEventListener('click', (e) => {
+    if (!e.target.closest('.card-img-wrapper, a, button') && !String(getSelection())) open(e.target.closest('.card'));
+  });
+  list.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('card')) { e.preventDefault(); open(e.target); }
+  });
+  const prepare = () => list.querySelectorAll('.card').forEach((c) => { c.tabIndex = 0; });
+  new MutationObserver(prepare).observe(list, { childList: true });
+  prepare();
+})();
+</script>
 <button id="theme-toggle" class="fab-theme" type="button" aria-label="Toggle theme"><span id="theme-icon">☀️</span></button>
 <script type="module">
 // Une vidéo par projet : videos/<folder>.mp4. id = projet ouvert par « View project ».

@@ -130,7 +130,9 @@ nav div a{margin:0 1rem 0 0;font-size:.85rem}
 #spin{top:16%;height:52%}
 .arrow{top:40%}
 .caption{left:1.25rem;right:1.25rem;bottom:calc(5rem + env(safe-area-inset-bottom));gap:1rem}
-.dots button{font-size:0;padding:.6rem 0}
+.dots{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.dots::-webkit-scrollbar{display:none}
+.dots button{flex:1 0 auto;white-space:nowrap;font-size:.78rem;padding:.6rem .25rem 0}
 #projects-container .card,#projects-container .card:first-child{padding:.6rem;gap:1rem;border-radius:16px;margin-bottom:1rem}
 #projects-container .card-img-wrapper{width:100%;background:var(--accent-dim)}
 #projects-container .card-img{object-fit:contain}
@@ -144,6 +146,33 @@ nav div a{margin:0 1rem 0 0;font-size:.85rem}
 .modal-overlay .modal-close{top:calc(12px + env(safe-area-inset-top));right:12px}
 }
 @media(prefers-reduced-motion:reduce){.modal-overlay .modal-dialog,#projects-container .card{transition:none}}
+
+
+/* Cartes entièrement cliquables */
+#projects-container .card,#projects-container .card:first-child{
+  position:relative;cursor:pointer;margin-bottom:1.5rem;padding:1.25rem;gap:2rem;
+  border:1px solid var(--card-border);border-radius:18px;overflow:hidden;
+  background:color-mix(in srgb,var(--text) 3%,transparent);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  transition:border-color .55s cubic-bezier(.22,1,.36,1),box-shadow .65s cubic-bezier(.22,1,.36,1),background-color .55s cubic-bezier(.22,1,.36,1),transform .35s cubic-bezier(.22,1,.36,1)
+}
+#projects-container .card::before{
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:radial-gradient(650px circle at 50% 0%,color-mix(in srgb,var(--text) 9%,transparent),transparent 70%);
+  opacity:0;transition:opacity .6s cubic-bezier(.22,1,.36,1)
+}
+#projects-container .card > *{position:relative;z-index:1}
+#projects-container .card:hover,#projects-container .card:focus-visible{
+  border-color:color-mix(in srgb,var(--text) 20%,transparent);
+  box-shadow:0 16px 44px #00000024;
+  background:color-mix(in srgb,var(--text) 4%,transparent)
+}
+#projects-container .card:hover::before,#projects-container .card:focus-visible::before{opacity:1}
+#projects-container .card:active{transform:scale(.988)!important}
+#projects-container .card-img-wrapper{border-radius:10px}
+#projects-container .card-img{transition:transform .75s cubic-bezier(.22,1,.36,1),filter .6s ease}
+#projects-container .card:hover .card-img{transform:scale(1.025)}
+
 </style>
 </head>
 <body>

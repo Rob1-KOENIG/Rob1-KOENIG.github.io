@@ -5,8 +5,8 @@ import bpy, math, os
 from mathutils import Vector
 
 # ----- À MODIFIER -----
-SITE = r"C:\Users\DB9ga\SynologyDrive\SynologyDrive\ECE\Github-portefolio\Rob1-KOENIG.github.io"
-NOM = "Subwoofer18and14-V1.0"   # nom du dossier dans renders
+SITE = r"C:\Users\DB9ga\SynologyDrive\SynologyDrive\ECE\Github-portefolio\V2\Rob1-KOENIG.github.io"
+NOM = "control-PCB"   # nom du dossier dans renders
 CANDIDATS_MODELE = [
     os.path.join(SITE, "models", NOM + ".obj"),
     os.path.join(SITE, "models", NOM + ".glb"),

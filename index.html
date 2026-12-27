@@ -130,9 +130,7 @@ nav div a{margin:0 1rem 0 0;font-size:.85rem}
 #spin{top:16%;height:52%}
 .arrow{top:40%}
 .caption{left:1.25rem;right:1.25rem;bottom:calc(5rem + env(safe-area-inset-bottom));gap:1rem}
-.dots{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.dots::-webkit-scrollbar{display:none}
-.dots button{flex:1 0 auto;white-space:nowrap;font-size:.78rem;padding:.6rem .25rem 0}
+.dots button{font-size:0;padding:.6rem 0}
 #projects-container .card,#projects-container .card:first-child{padding:.6rem;gap:1rem;border-radius:16px;margin-bottom:1rem}
 #projects-container .card-img-wrapper{width:100%;background:var(--accent-dim)}
 #projects-container .card-img{object-fit:contain}
@@ -147,32 +145,17 @@ nav div a{margin:0 1rem 0 0;font-size:.85rem}
 }
 @media(prefers-reduced-motion:reduce){.modal-overlay .modal-dialog,#projects-container .card{transition:none}}
 
-
-/* Cartes entièrement cliquables */
-#projects-container .card,#projects-container .card:first-child{
-  position:relative;cursor:pointer;margin-bottom:1.5rem;padding:1.25rem;gap:2rem;
-  border:1px solid var(--card-border);border-radius:18px;overflow:hidden;
-  background:color-mix(in srgb,var(--text) 3%,transparent);
-  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-  transition:border-color .55s cubic-bezier(.22,1,.36,1),box-shadow .65s cubic-bezier(.22,1,.36,1),background-color .55s cubic-bezier(.22,1,.36,1),transform .35s cubic-bezier(.22,1,.36,1)
-}
-#projects-container .card::before{
-  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
-  background:radial-gradient(650px circle at 50% 0%,color-mix(in srgb,var(--text) 9%,transparent),transparent 70%);
-  opacity:0;transition:opacity .6s cubic-bezier(.22,1,.36,1)
-}
-#projects-container .card > *{position:relative;z-index:1}
-#projects-container .card:hover,#projects-container .card:focus-visible{
-  border-color:color-mix(in srgb,var(--text) 20%,transparent);
-  box-shadow:0 16px 44px #00000024;
-  background:color-mix(in srgb,var(--text) 4%,transparent)
-}
+#projects-container .card,#projects-container .card:first-child{overflow:hidden;transition:border-color .55s cubic-bezier(.22,1,.36,1),box-shadow .65s cubic-bezier(.22,1,.36,1),background-color .55s cubic-bezier(.22,1,.36,1),transform .35s cubic-bezier(.22,1,.36,1)}
+#projects-container .card::before{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;background:radial-gradient(650px circle at 50% 0%,color-mix(in srgb,var(--text) 9%,transparent),transparent 70%);opacity:0;transition:opacity .6s cubic-bezier(.22,1,.36,1)}
+#projects-container .card>*{position:relative;z-index:1}
+#projects-container .card:hover,#projects-container .card:focus-visible{border-color:color-mix(in srgb,var(--text) 20%,transparent);box-shadow:0 16px 44px #00000024;background:color-mix(in srgb,var(--text) 4%,transparent)}
 #projects-container .card:hover::before,#projects-container .card:focus-visible::before{opacity:1}
 #projects-container .card:active{transform:scale(.988)!important}
-#projects-container .card-img-wrapper{border-radius:10px}
 #projects-container .card-img{transition:transform .75s cubic-bezier(.22,1,.36,1),filter .6s ease}
 #projects-container .card:hover .card-img{transform:scale(1.025)}
-
+/* Barre de progression sous le modèle affiché */
+.dots button[hidden]{display:none}
+.dots button[aria-current="true"]{border-top-color:color-mix(in srgb,currentColor 25%,transparent)!important;background:linear-gradient(currentColor,currentColor) top left/calc(var(--p,0)*100%) 2px no-repeat}
 </style>
 </head>
 <body>
@@ -265,6 +248,8 @@ const projects = [
 ];
 // Dossier affiché en premier (laisser '' pour un ordre au hasard)
 const FIRST = 'hydrogen_boat';
+const TURNS = 2;    // tours avant de passer au projet suivant
+const PER_PAGE = 3; // noms visibles sous le modèle
 
 const $ = (id) => document.getElementById(id);
 const stage = $('stage');
@@ -290,7 +275,8 @@ gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
 for (const [k, val] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, val);
 
 const items = [];
-let index = 0, video = null, grab = null, idleAt = 0, last = 0, speed = 0, pos = 0, manual = false, retryAt = 0;
+let index = 0, video = null, grab = null, idleAt = 0, last = 0, speed = 0, pos = 0, manual = false, retryAt = 0, turned = 0, lastPos = 0, visible = true;
+new IntersectionObserver((e) => { visible = e[0].isIntersecting; }, { threshold: .3 }).observe(stage);
 
 // Chaque vidéo est créée une seule fois puis gardée en mémoire
 // Téléphone : version allégée (videos/<dossier>.mobile.mp4)
@@ -314,18 +300,46 @@ function makeVideo(p) {
   }).catch((e) => console.warn(p.folder, e));
   return v;
 }
+// Prépare la vidéo suivante à l'avance
+function preload(i) {
+  const p = items[mod(i, items.length)];
+  return (p.video ??= makeVideo(p));
+}
+// Compte les tours faits tout seul, puis passe au projet suivant
+function advance() {
+  if (items.length < 2 || !video.duration) return;
+  const now = video.currentTime / video.duration;
+  const step = mod(now - lastPos, 1);
+  lastPos = now;
+  if (manual) { turned = 0; return; }
+  if (!visible || document.body.classList.contains('modal-open') || step > .5) return;
+  turned += step;
+  $('dots').children[index]?.style.setProperty('--p', Math.min(turned / TURNS, 1));
+  if (turned < TURNS / 2) return;
+  const next = preload(index + 1);
+  // On attend que la suivante soit prête, avec une limite d'un tour de plus
+  if (turned >= TURNS && (next.readyState >= 2 || turned >= TURNS + 1)) show(index + 1);
+}
 function show(i) {
   if (!items.length) return;
   const n = index = mod(i, items.length), p = items[n];
   video?.pause();
   video = p.video ??= makeVideo(p);
   grab = null; speed = 0; manual = false;
+  turned = 0; lastPos = 0;
+  if (video.readyState > 0) video.currentTime = 0;
+  if (!phone) preload(n + 1);
   pos = video.duration ? video.currentTime / video.duration : 0;
   canvas.style.opacity = video.readyState >= 2 ? 1 : 0;
   canvas.setAttribute('aria-label', p.name);
   $('item-name').textContent = p.name;
   $('item-text').textContent = p.text;
-  [...$('dots').children].forEach((d, k) => d.setAttribute('aria-current', k === n));
+  const page = Math.floor(n / PER_PAGE);
+  [...$('dots').children].forEach((d, k) => {
+    d.hidden = Math.floor(k / PER_PAGE) !== page;
+    d.setAttribute('aria-current', k === n);
+    d.style.setProperty('--p', 0);
+  });
 }
 
 canvas.addEventListener('pointerdown', (e) => {
@@ -376,6 +390,7 @@ function tick(time) {
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   canvas.style.opacity = 1;
+  advance();
 }
 requestAnimationFrame(tick);
 
@@ -391,7 +406,7 @@ addEventListener('keydown', (e) => {
 (async () => {
   try {
     const found = await Promise.all(projects.map((p) => fetch(`videos/${p.folder}.mp4`, { method: 'HEAD' }).then((r) => r.ok && p).catch(() => false)));
-    items.push(...found.filter(Boolean).map((p) => [p.folder === FIRST ? -1 : Math.random(), p]).sort((a, b) => a[0] - b[0]).map((x) => x[1]).slice(0, 3));
+    items.push(...found.filter(Boolean).map((p) => [p.folder === FIRST ? -1 : Math.random(), p]).sort((a, b) => a[0] - b[0]).map((x) => x[1]));
     items.forEach((p, n) => {
       const b = document.createElement('button');
       b.textContent = p.name; b.onclick = () => show(n);
@@ -405,7 +420,6 @@ addEventListener('keydown', (e) => {
     $('curtain-bar').style.transform = 'scaleX(1)';
     window.liftCurtain();
   }
-  if (!phone) items.slice(1).forEach((p) => { p.video ??= makeVideo(p); }); // sur mobile : à la demande
 })();
 </script>
 </body>

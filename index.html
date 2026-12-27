@@ -155,11 +155,20 @@ nav div a{margin:0 1rem 0 0;font-size:.85rem}
 #projects-container .card:hover .card-img{transform:scale(1.025)}
 /* Barre de progression sous le modèle affiché */
 .dots button[hidden]{display:none}
-.dots button[aria-current="true"]{border-top-color:color-mix(in srgb,currentColor 25%,transparent)!important;background:linear-gradient(currentColor,currentColor) top left/calc(var(--p,0)*100%) 2px no-repeat}
+.dots button[aria-current="true"]{border-top-color:color-mix(in srgb,currentColor 25%,transparent)!important;}
+.dots button{position:relative}
+.dots button[aria-current="true"]::before{content:"";position:absolute;left:0;top:0;width:100%;height:2px;background:currentColor;transform:scaleX(var(--p,0));transform-origin:left;will-change:transform}
 .dots{display:block;overflow:hidden}
 .dots .track{display:flex;gap:.5rem;transition:transform .7s cubic-bezier(.22,1,.36,1)}
 .dots .track button{flex:0 0 calc((100% - 1rem)/3);min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;transition:opacity .5s}
 @media(prefers-reduced-motion:reduce){.dots .track{transition:none}}
+@media(max-width:700px),(pointer:coarse){
+#projects-container .card,#projects-container .card:first-child{backdrop-filter:none;-webkit-backdrop-filter:none;transition:none}
+#projects-container .card::before{display:none}
+#projects-container .card:active{transform:none!important}
+#projects-container .card:hover .card-img{transform:none}
+.stage{height:100svh}
+}
 </style>
 </head>
 <body>
@@ -252,7 +261,7 @@ const projects = [
 ];
 // Dossier affiché en premier (laisser '' pour un ordre au hasard)
 const FIRST = 'hydrogen_boat';
-const TURNS = 1;    // tours avant de passer au projet suivant
+const TURNS = 2;    // tours avant de passer au projet suivant
 const PER_PAGE = 3; // noms visibles (la largeur CSS est prévue pour 3)
 
 const $ = (id) => document.getElementById(id);
@@ -280,7 +289,7 @@ for (const [k, val] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_
 
 const items = [];
 let index = 0, video = null, grab = null, idleAt = 0, last = 0, speed = 0, pos = 0, manual = false, retryAt = 0, turned = 0, lastPos = 0, visible = true;
-new IntersectionObserver((e) => { visible = e[0].isIntersecting; }, { threshold: .3 }).observe(stage);
+new IntersectionObserver((e) => { visible = e[0].isIntersecting; }, { threshold: .2 }).observe(stage);
 
 // Chaque vidéo est créée une seule fois puis gardée en mémoire
 // Téléphone : version allégée (videos/<dossier>.mobile.mp4)
@@ -394,12 +403,16 @@ for (const type of ['pointerup', 'pointercancel']) canvas.addEventListener(type,
 });
 
 // Mode économie d'énergie : la lecture n'est autorisée qu'après un toucher
-addEventListener('touchend', () => { if (video?.paused && !manual && !still) video.play().catch(() => {}); });
+addEventListener('touchend', () => { if (visible && video?.paused && !manual && !still) video.play().catch(() => {}); });
 
 function tick(time) {
   requestAnimationFrame(tick);
   const dt = Math.min(time - last, 50) / 1000; last = time;
   if (!video) return;
+  if (!visible || document.body.classList.contains('modal-open')) {
+    if (!video.paused) video.pause();
+    return;
+  }
   if (!manual && !still && video.paused && video.src && time > retryAt) {
     retryAt = time + 500;
     video.playbackRate = .2;

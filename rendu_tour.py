@@ -2,11 +2,11 @@
 # Tour 360° d'un modèle (.obj ou .glb) en images WebP à fond transparent (Blender 5.3)
 # ATTENTION : le script vide la scène ouverte. Lancez-le dans un nouveau fichier.
 import bpy, math, os
-from mathutils import Vector
+from mathutils import Vector, Matrix
 
 # ----- À MODIFIER -----
 SITE = r"C:\Users\DB9ga\SynologyDrive\SynologyDrive\ECE\Github-portefolio\V2\Rob1-KOENIG.github.io"
-NOM = "control-PCB"   # nom du dossier dans renders
+NOM = "Hackathon-Demo"   # nom du dossier dans renders
 CANDIDATS_MODELE = [
     os.path.join(SITE, "models", NOM + ".obj"),
     os.path.join(SITE, "models", NOM + ".glb"),
@@ -17,6 +17,7 @@ IMAGES = 360
 LARGEUR, HAUTEUR = 1400, 900
 SAMPLES = 25
 ELEVATION = 34       # angle de la caméra, en degrés
+ROT_X_DEG = -90      # -90 : 90° en arrière sur X ; +90 : 90° en avant
 # ----------------------
 
 MODELE = next((p for p in CANDIDATS_MODELE if os.path.isfile(p)), None)
@@ -40,6 +41,13 @@ for o in list(bpy.context.scene.objects):
         bpy.data.objects.remove(o, do_unlink=True)
 
 scene = bpy.context.scene
+bpy.context.view_layer.update()
+
+# Rotation initiale sur X (avant calcul de la bounding box et du sol)
+if ROT_X_DEG:
+    rot_mat = Matrix.Rotation(math.radians(ROT_X_DEG), 4, 'X')
+    for o in [obj for obj in scene.objects if obj.parent is None]:
+        o.matrix_world = rot_mat @ o.matrix_world
 bpy.context.view_layer.update()
 
 # Centrage et mise à l'échelle (rayon = 1)
@@ -101,7 +109,6 @@ if fond:
 bpy.ops.mesh.primitive_plane_add(size=30, location=(0, 0, sol_z - 0.002))
 bpy.context.active_object.is_shadow_catcher = True
 
-
 # 1. Recalculer / vérifier les normales si l'OBJ vient de Fusion
 for o in meshes:
     mesh = o.data
@@ -120,8 +127,6 @@ for o in meshes:
                 bsdf.inputs["Metallic"].default_value = 0.2
             if "Roughness" in bsdf.inputs and bsdf.inputs["Roughness"].default_value < 0.05:
                 bsdf.inputs["Roughness"].default_value = 0.35
-
-
 
 # Rendu
 scene.render.engine = 'CYCLES'
@@ -153,7 +158,7 @@ r.image_settings.file_format = 'WEBP'
 r.image_settings.color_mode = 'RGBA'
 r.image_settings.quality = 85
 try:
-    scene.view_settings.view_transform = 'Khronos PBR Neutral'
+    scene.view_settings.view_transform = 'Agx High Contrast'
 except TypeError:
     pass
 

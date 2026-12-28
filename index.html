@@ -129,7 +129,7 @@ nav div a{margin:0 1rem 0 0;font-size:.85rem}
 .stage{height:100svh;height:100dvh;min-height:520px}
 #spin{top:16%;height:52%}
 .arrow{top:40%}
-.caption{left:1.25rem;right:1.25rem;bottom:calc(5rem + env(safe-area-inset-bottom));gap:1rem}
+.caption{left:1.25rem;right:1.25rem;bottom:5.5rem;gap:1rem}
 .dots button{font-size:0;padding:.6rem 0}
 #projects-container .card,#projects-container .card:first-child{padding:.6rem;gap:1rem;border-radius:16px;margin-bottom:1rem}
 #projects-container .card-img-wrapper{width:100%;background:var(--accent-dim)}
@@ -169,6 +169,15 @@ nav div a{margin:0 1rem 0 0;font-size:.85rem}
 #projects-container .card:hover .card-img{transform:none}
 .stage{height:100svh}
 }
+#ghost{position:absolute;left:0;top:10%;width:100%;height:68%;object-fit:contain;pointer-events:none;opacity:0}
+#spin{transition:none}
+.caption{bottom:5.5rem}
+#scroll-hint{position:absolute;left:50%;bottom:1.1rem;translate:-50% 0;display:flex;flex-direction:column;align-items:center;gap:.3rem;font-size:.72rem!important;letter-spacing:.16em;text-transform:uppercase;white-space:nowrap;transition:opacity .4s}
+#scroll-hint svg{animation:hint 1.6s ease-in-out infinite}
+#scroll-hint.gone{opacity:0;pointer-events:none}
+@keyframes hint{50%{transform:translateY(5px)}}
+@media(max-width:700px){#ghost{top:16%;height:52%}}
+@media(prefers-reduced-motion:reduce){#scroll-hint svg{animation:none}}
 </style>
 </head>
 <body>
@@ -188,6 +197,7 @@ nav div a{margin:0 1rem 0 0;font-size:.85rem}
     <div><button id="open-project">View project</button></div>
     <div class="dots" id="dots"></div>
   </div>
+  <button id="scroll-hint" type="button">Scroll down<svg width="22" height="12" viewBox="0 0 22 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 2l9 8 9-8"/></svg></button>
 </div></header>
 <main>
   <div class="about"><img src="images/Profile_picture.jpg" alt="Robin Koenig"><div>
@@ -261,7 +271,7 @@ const projects = [
 ];
 // Dossier affiché en premier (laisser '' pour un ordre au hasard)
 const FIRST = 'hydrogen_boat';
-const TURNS = 2;    // tours avant de passer au projet suivant
+const SLIDE = 4000; // ms avant de passer au projet suivant
 const PER_PAGE = 3; // noms visibles (la largeur CSS est prévue pour 3)
 
 const $ = (id) => document.getElementById(id);
@@ -273,7 +283,11 @@ const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const canvas = document.createElement('canvas');
 canvas.id = 'spin';
 stage.prepend(canvas);
-const gl = canvas.getContext('webgl');
+const gl = canvas.getContext('webgl', { preserveDrawingBuffer: true });
+const ghost = document.createElement('canvas');
+ghost.id = 'ghost';
+ghost.setAttribute('aria-hidden', 'true');
+stage.prepend(ghost);
 const program = gl.createProgram();
 for (const [type, code] of [
   [gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0,1);}'],
@@ -288,7 +302,7 @@ gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
 for (const [k, val] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, val);
 
 const items = [];
-let index = 0, video = null, grab = null, idleAt = 0, last = 0, speed = 0, pos = 0, manual = false, retryAt = 0, turned = 0, lastPos = 0, visible = true;
+let index = 0, video = null, grab = null, idleAt = 0, last = 0, speed = 0, pos = 0, manual = false, retryAt = 0, elapsed = 0, pending = false, drawnOnce = false, visible = true;
 new IntersectionObserver((e) => { visible = e[0].isIntersecting; }, { threshold: .2 }).observe(stage);
 
 // Chaque vidéo est créée une seule fois puis gardée en mémoire
@@ -318,62 +332,45 @@ function preload(i) {
   const p = items[mod(i, items.length)];
   return (p.video ??= makeVideo(p));
 }
-// Compte les tours faits tout seul, puis passe au projet suivant
-function advance() {
-  if (items.length < 2 || !video.duration) return;
-  const now = video.currentTime / video.duration;
-  const step = mod(now - lastPos, 1);
-  lastPos = now;
-  if (manual) { turned = 0; return; }
-  if (!visible || document.body.classList.contains('modal-open') || step > .5) return;
-  turned += step;
-  dot?.style.setProperty('--p', Math.min(turned / TURNS, 1));
-  if (turned < TURNS / 2) return;
+function advance(dt) {
+  if (items.length < 2 || still || pending) return;
+  if (manual) { elapsed = 0; return; }
+  elapsed += dt * 1000;
+  dot?.style.setProperty('--p', Math.min(elapsed / SLIDE, 1));
+  if (elapsed < 800) return;
   const next = preload(index + 1);
-  // On attend que la suivante soit prête, avec une limite d'un tour de plus
-  if (turned >= TURNS && (next.readyState >= 2 || turned >= TURNS + 1)) show(index + 1);
+  if (elapsed < SLIDE - 900) return;
+  if (next.paused && next.src) next.play().catch(() => {});
+  if (elapsed >= SLIDE && ((next.readyState >= 2 && !next.paused) || elapsed > 10000)) show(index + 1);
 }
-// slot = position de la bande ; dot = bouton du projet affiché
-const track = document.createElement('div');
-track.className = 'track';
-$('dots').append(track);
-let slot = 0, dot = null;
-const looping = () => items.length > PER_PAGE;
-function move(to, animate) {
-  track.style.transition = animate ? '' : 'none';
-  track.style.transform = `translateX(calc(${-to} * (100% + .5rem) / ${PER_PAGE}))`;
-  if (!animate) track.offsetWidth; // applique la position avant la prochaine animation
-  slot = to;
+// Transition : l'ancien modèle se floute et s'efface, le nouveau arrive net
+function reveal() {
+  pending = false;
+  if (still) { ghost.style.opacity = 0; return; }
+  const blur = phone ? 'blur(8px)' : 'blur(20px)';
+  const timing = { duration: 750, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'both' };
+  ghost.animate([{ opacity: 1, filter: 'blur(0px)', transform: 'scale(1)' }, { opacity: 0, filter: blur, transform: 'scale(1.08)' }], timing);
+  canvas.animate([{ opacity: 0, filter: blur, transform: 'scale(.92)' }, { opacity: 1, filter: 'blur(0px)', transform: 'scale(1)' }], timing)
+    .finished.then((a) => a.cancel()).catch(() => {});
 }
-function slide(n, delta) {
-  if (looping()) {
-    const N = items.length;
-    // Recentrage invisible sur une copie identique, puis glissement
-    move(N + mod(slot, N), false);
-    move(slot + delta, true);
-  }
-  const at = looping() ? slot : n;
-  [...track.children].forEach((b, k) => {
-    const shown = !looping() || (k >= at && k < at + PER_PAGE);
-    b.tabIndex = shown ? 0 : -1;
-    b.setAttribute('aria-hidden', !shown);
-    b.setAttribute('aria-current', k === at);
-    b.style.setProperty('--p', 0);
-  });
-  dot = track.children[at];
-}
-
 function show(i) {
   if (!items.length) return;
   const from = index, n = index = mod(i, items.length), p = items[n];
   video?.pause();
   video = p.video ??= makeVideo(p);
   grab = null; speed = 0; manual = false;
-  turned = 0; lastPos = 0;
-  if (video.readyState > 0) video.currentTime = 0;
-  if (!phone) preload(n + 1);
+  elapsed = 0;
+  // Photo de l'ancien modèle, gardée à l'écran jusqu'à ce que le nouveau tourne
+  ghost.getAnimations().forEach((a) => a.cancel());
+  if (drawnOnce) {
+    ghost.width = canvas.width; ghost.height = canvas.height;
+    ghost.getContext('2d').drawImage(canvas, 0, 0);
+    ghost.style.opacity = 1;
+  }
+  pending = true;
+  if (video.src) video.play().catch(() => {});
   pos = video.duration ? video.currentTime / video.duration : 0;
-  canvas.style.opacity = video.readyState >= 2 ? 1 : 0;
+  canvas.style.opacity = 0;
   canvas.setAttribute('aria-label', p.name);
   $('item-name').textContent = p.name;
   $('item-text').textContent = p.text;
@@ -415,7 +412,7 @@ function tick(time) {
   }
   if (!manual && !still && video.paused && video.src && time > retryAt) {
     retryAt = time + 500;
-    video.playbackRate = .2;
+    video.playbackRate = 1;
     video.play().catch(() => {});
   }
   if (video.readyState < 2) return;
@@ -431,11 +428,15 @@ function tick(time) {
   if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl.viewport(0, 0, w, h); }
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, video);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-  canvas.style.opacity = 1;
-  advance();
+  drawnOnce = true;
+  if (pending && (still || (!video.paused && video.currentTime > 0))) reveal();
+  canvas.style.opacity = pending ? 0 : 1;
+  advance(dt);
 }
 requestAnimationFrame(tick);
 
+$('scroll-hint').onclick = () => document.querySelector('.about').scrollIntoView({ behavior: still ? 'auto' : 'smooth' });
+addEventListener('scroll', () => $('scroll-hint').classList.toggle('gone', scrollY > 40), { passive: true });
 $('prev').onclick = () => show(index - 1);
 $('next').onclick = () => show(index + 1);
 $('open-project').onclick = () => document.querySelector(`.card-img-wrapper[data-id="${items[index]?.id}"]`)?.click();

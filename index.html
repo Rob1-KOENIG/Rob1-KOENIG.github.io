@@ -178,6 +178,12 @@ nav div a{margin:0 1rem 0 0;font-size:.85rem}
 @keyframes hint{50%{transform:translateY(5px)}}
 @media(max-width:700px){#ghost{top:16%;height:52%}}
 @media(prefers-reduced-motion:reduce){#scroll-hint svg{animation:none}}
+#contact{display:block;text-align:center;padding:5rem 1rem calc(6rem + env(safe-area-inset-bottom));border-top:1px solid var(--card-border);color:var(--text-muted)}
+#contact h2{color:var(--text);margin:0 0 .75rem}
+#contact a{color:var(--text)}
+#contact .mail{display:inline-block;margin:1.25rem 0;padding:.8rem 1.5rem;border:1px solid var(--card-border);border-radius:99px;text-decoration:none;overflow-wrap:anywhere}
+#contact div{display:flex;justify-content:center;gap:1.5rem}
+#contact small{display:block;margin-top:2.5rem}
 </style>
 </head>
 <body>
@@ -213,6 +219,13 @@ nav div a{margin:0 1rem 0 0;font-size:.85rem}
     <div class="grid" id="projects-container"></div>
   </section>
 </main>
+<footer id="contact">
+  <h2>Let’s work together</h2>
+  <p>An electronics, firmware or prototyping project? Get in touch.</p>
+  <a class="mail" href="mailto:robin.koenig@edu.ece.fr">robin.koenig@edu.ece.fr</a>
+  <div><a href="https://www.linkedin.com/in/robin-koenig-915526179/" target="_blank">LinkedIn</a><a href="https://fr.fiverr.com/robin_koenig" target="_blank">Fiverr</a><a href="Robin-Koenig-CV.pdf" target="_blank">CV</a></div>
+  <small>Robin Koenig · Paris, France</small>
+</footer>
   <!-- Modal pour la vue détaillée du projet -->
 <div class="modal-overlay" id="project-modal">
   <!-- NOUVEAU WRAPPER STATIQUE -->
@@ -262,7 +275,8 @@ nav div a{margin:0 1rem 0 0;font-size:.85rem}
 // Une vidéo par projet : videos/<folder>.mp4. id = projet ouvert par « View project ».
 const projects = [
   { folder: 'flight-controller', id: 'water-rocket-fc', name: 'Flight controller', text: '40 mm circular PCB for parachute deployment.' },
-  { folder: 'crypto-terminal', id: 'acp127-crypto-hackathon', name: 'Crypto terminal', text: 'ACP 127 terminal built during a defense hackathon.' },
+  { folder: 'PCB_hackathon_1', id: 'acp127-crypto-hackathon', name: 'STM32 ACP127 encoder/decoder', text: 'ACP 127 terminal built during a defense hackathon.' },
+  { folder: 'PCB_hackathon_2', id: 'acp127-crypto-hackathon', name: 'STM32 Redundant PSU', text: 'Redundant Dynamic PSU build for an army grade AC127 terminal.' },
   { folder: 'hydrogen_boat', id: 'boat-hull-simulation', name: 'Hydrogen Power Delivery', text: 'A prototype of a LiPo PDS for an RC boat.' },
   { folder: 'tube-amp', id: 'tube-amp', name: 'Tube amplifier', text: 'Mono push-pull amplifier with EL34 power tubes.' },
   { folder: 'light-box', id: 'rgbw-led-controller', name: 'Light box', text: 'ESP32-C3 RGBW lamp with a custom controller board.' },
@@ -318,6 +332,12 @@ function makeVideo(p) {
   v.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none';
   document.body.append(v);
   const full = `videos/${p.folder}.mp4`;
+  if (phone) {
+    v.addEventListener('error', () => { v.src = full; v.play().catch(() => {}); }, { once: true });
+    v.src = `videos/${p.folder}.mobile.mp4`;
+    v.play().then(() => { if (v !== video || still) v.pause(); }).catch(() => {});
+    return v;
+  }
   fetch(phone ? `videos/${p.folder}.mobile.mp4` : full)
     .then((r) => (r.ok ? r : fetch(full))) // pas de version légère : version normale
     .then((r) => r.blob()).then((b) => {
@@ -353,6 +373,34 @@ function reveal() {
   canvas.animate([{ opacity: 0, filter: blur, transform: 'scale(.92)' }, { opacity: 1, filter: 'blur(0px)', transform: 'scale(1)' }], timing)
     .finished.then((a) => a.cancel()).catch(() => {});
 }
+// slot = position de la bande ; dot = bouton du projet affiché
+const track = document.createElement('div');
+track.className = 'track';
+$('dots').append(track);
+let slot = 0, dot = null;
+const looping = () => items.length > PER_PAGE;
+function move(to, animate) {
+  track.style.transition = animate ? '' : 'none';
+  track.style.transform = `translateX(calc(${-to} * (100% + .5rem) / ${PER_PAGE}))`;
+  if (!animate) track.offsetWidth;
+  slot = to;
+}
+function slide(n, delta) {
+  if (looping()) {
+    move(items.length + mod(slot, items.length), false); // recentrage invisible
+    move(slot + delta, true);
+  }
+  const at = looping() ? slot : n;
+  [...track.children].forEach((b, k) => {
+    const shown = !looping() || (k >= at && k < at + PER_PAGE);
+    b.tabIndex = shown ? 0 : -1;
+    b.setAttribute('aria-hidden', !shown);
+    b.setAttribute('aria-current', k === at);
+    b.style.setProperty('--p', 0);
+  });
+  dot = track.children[at];
+}
+
 function show(i) {
   if (!items.length) return;
   const from = index, n = index = mod(i, items.length), p = items[n];
